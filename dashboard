@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard Sagi 127</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+    .bg-animated { background: linear-gradient(-45deg, #f8fafc, #e0e7ff, #f1f5f9, #dbeafe); background-size: 400% 400%; animation: gradientBG 15s ease infinite; }
+    .glass-card { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.8); box-shadow: 0 4px 30px rgba(0, 0, 0, 0.03); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    .glass-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(59, 130, 246, 0.12); border-color: rgba(255, 255, 255, 1); }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen bg-animated selection:bg-blue-200 selection:text-blue-900">
+
+  <header class="sticky top-0 z-50 bg-white/60 backdrop-blur-xl border-b border-white/50 shadow-sm transition-all">
+    <div class="w-full mx-auto px-4 sm:px-8 lg:px-12 h-20 flex items-center justify-between">
+      <div class="flex items-center space-x-4">
+        <div class="bg-gradient-to-br from-blue-600 to-indigo-600 p-3 rounded-2xl text-white shadow-lg shadow-blue-500/30">
+          <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900 leading-none tracking-tight">Interactive Dashboard</h1>
+          <p class="text-xs text-slate-500 mt-1.5 font-semibold">Sistem Pemantauan Layanan Sagi 127</p>
+        </div>
+      </div>
+      
+      <nav class="flex space-x-1.5 bg-slate-200/40 p-1.5 rounded-2xl shadow-inner backdrop-blur-sm">
+        <button onclick="switchTab('ticket')" id="tab-btn-ticket" class="px-5 py-2.5 rounded-xl text-sm font-bold transition-all bg-white text-blue-700 shadow-sm">Non-Voice</button>
+        <button onclick="switchTab('qa')" id="tab-btn-qa" class="px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-500 hover:text-slate-900 hover:bg-white/60">QA Score</button>
+        <button onclick="switchTab('rating')" id="tab-btn-rating" class="px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-500 hover:text-slate-900 hover:bg-white/60">Rating & Absensi</button>
+        <button onclick="switchTab('ppid')" id="tab-btn-ppid" class="px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-500 hover:text-slate-900 hover:bg-white/60">Agent Offline</button>
+        <button onclick="switchTab('outbound')" id="tab-btn-outbound" class="px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-500 hover:text-slate-900 hover:bg-white/60">Outbound</button>
+        <button onclick="switchTab('inbound')" id="tab-btn-inbound" class="px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-500 hover:text-slate-900 hover:bg-white/60">Inbound</button>
+        <button onclick="switchTab('sme')" id="tab-btn-sme" class="px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-500 hover:text-slate-900 hover:bg-white/60 flex items-center gap-1.5">SME<span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.8)] animate-pulse"></span></button>
+      </nav>
+
+      <div class="flex items-center space-x-5">
+        <button onclick="refreshActiveTab()" id="btn-refresh" class="flex items-center space-x-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-95 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50">
+          <i data-lucide="refresh-cw" class="w-4.5 h-4.5" id="icon-refresh"></i><span>Perbarui Data</span>
+        </button>
+        <div class="hidden sm:block text-right border-l pl-5 border-slate-300/50">
+          <span class="text-[10px] text-slate-400 block uppercase font-extrabold tracking-wider">Status Pembaruan</span>
+          <span class="text-xs font-bold text-slate-700" id="last-update">Memuat...</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="w-full mx-auto px-4 sm:px-8 lg:px-12 py-8">
+    
+    <div id="loading-state" class="flex flex-col items-center justify-center py-32 glass-card rounded-[2rem] border border-white/60">
+      <div class="relative flex items-center justify-center">
+        <div class="animate-ping absolute inline-flex h-12 w-12 rounded-full bg-blue-400 opacity-60"></div>
+        <div class="animate-spin rounded-full h-16 w-16 border-4 border-blue-600 border-t-transparent z-10"></div>
+      </div>
+      <p class="text-slate-800 font-extrabold mt-8 text-xl">Menghubungkan ke Data Center...</p>
+      <p class="text-slate-500 text-sm mt-2 font-medium">Sistem sedang merangkum dan meng-cache puluhan ribu baris data.</p>
+    </div>
+
+    <div id="error-state" class="hidden p-8 bg-rose-50/80 backdrop-blur-md border border-rose-200 rounded-[2rem] shadow-lg">
+      <div class="flex items-start space-x-4">
+        <div class="bg-gradient-to-br from-rose-500 to-red-600 p-3 rounded-2xl text-white shadow-lg shadow-rose-500/30"><i data-lucide="alert-circle" class="w-7 h-7"></i></div>
+        <div class="flex-1">
+          <h3 class="font-extrabold text-rose-900 text-xl">Gagal Mengambil Data</h3>
+          <p class="text-rose-700 text-sm mt-1.5 font-medium" id="error-message"></p>
+          <button onclick="refreshActiveTab()" class="mt-5 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition-all shadow-md shadow-rose-500/30">Coba Lagi</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-content-ticket" class="hidden space-y-8">
+      <section class="glass-card p-6 rounded-3xl space-y-5">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200/50">
+          <div class="flex items-center space-x-3"><div class="bg-blue-100 p-2 rounded-lg text-blue-600"><i data-lucide="filter" class="w-5 h-5"></i></div><h2 class="font-extrabold text-slate-800 text-lg">Filter Data Dashboard</h2></div>
+          <button onclick="resetFilters()" class="text-xs text-blue-700 hover:text-blue-900 font-bold flex items-center gap-1.5 bg-blue-100/50 hover:bg-blue-200/50 px-4 py-2 rounded-xl transition-all"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Atur Ulang Filter</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div class="md:col-span-5 grid grid-cols-2 gap-4 border-r border-dashed border-slate-300 pr-4">
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Mulai Tanggal</label><input type="date" id="filter-start-date" onchange="applyFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none" /></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Sampai Tanggal</label><input type="date" id="filter-end-date" onchange="applyFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none" /></div>
+          </div>
+          <div class="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Sumber (Source)</label><select id="filter-source" onchange="applyFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua Sumber</option></select></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Status Akhir</label><select id="filter-status" onchange="applyFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua Status</option></select></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Agen</label><select id="filter-agent" onchange="applyFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua Agen</option></select></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Total Tiket</span><span class="text-4xl font-black text-slate-900 mt-2 block tracking-tight" id="kpi-total">0</span></div><div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-4 rounded-2xl text-white shadow-lg shadow-blue-500/40 group-hover:scale-110 transition-transform duration-500"><i data-lucide="ticket" class="w-7 h-7"></i></div>
+        </div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Solved Rate</span><span class="text-4xl font-black text-emerald-600 mt-2 block tracking-tight" id="kpi-solved-rate">0%</span></div><div class="bg-gradient-to-br from-emerald-400 to-emerald-600 p-4 rounded-2xl text-white shadow-lg shadow-emerald-500/40 group-hover:scale-110 transition-transform duration-500"><i data-lucide="badge-check" class="w-7 h-7"></i></div>
+        </div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">On Progress</span><span class="text-4xl font-black text-indigo-600 mt-2 block tracking-tight" id="kpi-on-progress">0</span></div><div class="bg-gradient-to-br from-indigo-500 to-indigo-600 p-4 rounded-2xl text-white shadow-lg shadow-indigo-500/40 group-hover:scale-110 transition-transform duration-500"><i data-lucide="loader" class="w-7 h-7 animate-spin"></i></div>
+        </div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Dalam Eskalasi</span><span class="text-4xl font-black text-amber-500 mt-2 block tracking-tight" id="kpi-escalated">0</span></div><div class="bg-gradient-to-br from-amber-400 to-amber-500 p-4 rounded-2xl text-white shadow-lg shadow-amber-500/40 group-hover:scale-110 transition-transform duration-500"><i data-lucide="trending-up" class="w-7 h-7"></i></div>
+        </div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Agen Terlibat</span><span class="text-4xl font-black text-purple-600 mt-2 block tracking-tight" id="kpi-agents">0</span></div><div class="bg-gradient-to-br from-purple-500 to-purple-600 p-4 rounded-2xl text-white shadow-lg shadow-purple-500/40 group-hover:scale-110 transition-transform duration-500"><i data-lucide="users-round" class="w-7 h-7"></i></div>
+        </div>
+      </section>
+
+      <section class="glass-card p-7 rounded-3xl flex flex-col h-[400px]">
+        <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-blue-100 rounded-xl text-blue-600"><i data-lucide="activity" class="w-5 h-5"></i></div> Tren Volume Tiket Per Hari</h3>
+        <div class="relative flex-1 min-h-0"><canvas id="chart-timeline"></canvas></div>
+      </section>
+
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-blue-100 rounded-xl text-blue-600"><i data-lucide="pie-chart" class="w-5 h-5"></i></div> Kategori Tagging (Top 5)</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-category"></canvas></div>
+        </div>
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-emerald-100 rounded-xl text-emerald-600"><i data-lucide="pie-chart" class="w-5 h-5"></i></div> Sumber (Source)</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-source"></canvas></div>
+        </div>
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-indigo-100 rounded-xl text-indigo-600"><i data-lucide="users" class="w-5 h-5"></i></div> Distribusi per Agen (Top 10)</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-agent"></canvas></div>
+        </div>
+      </section>
+
+      <section class="glass-card rounded-[2rem] overflow-hidden flex flex-col">
+        <div class="px-8 py-6 border-b border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+          <div class="flex items-center space-x-3"><div class="bg-slate-200 p-2 rounded-xl text-slate-700"><i data-lucide="scroll-text" class="w-5 h-5"></i></div><h3 class="font-extrabold text-slate-800 text-lg">Rincian Data Tiket</h3></div>
+          <div class="flex items-center space-x-4 flex-wrap gap-3">
+            <button onclick="downloadExcel('ticket')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 shadow-md shadow-emerald-500/20">
+              <i data-lucide="download" class="w-4.5 h-4.5"></i> Unduh Excel
+            </button>
+            <button onclick="toggleDetails('wrapper-ticket', 'btn-ticket-toggle')" id="btn-ticket-toggle" class="bg-white border border-slate-200 shadow-sm hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2">
+              <i data-lucide="eye" class="w-4.5 h-4.5"></i> Tampilkan Rincian
+            </button>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400"><i data-lucide="search" class="w-4 h-4"></i></span>
+              <input type="text" id="search-input" oninput="onSearchChange()" placeholder="Cari No Tiket / Agen..." class="pl-10 pr-4 py-2.5 bg-white border border-slate-200 shadow-sm rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all w-72" />
+            </div>
+            <span class="text-xs font-extrabold text-slate-600 bg-slate-200/60 px-4 py-2.5 rounded-full" id="table-row-count">Menampilkan 0 data</span>
+          </div>
+        </div>
+        
+        <div id="wrapper-ticket" class="hidden transition-all duration-500">
+          <div class="overflow-x-auto scrollbar-thin">
+            <table class="w-full text-left border-collapse">
+              <thead class="sticky top-0 bg-white/90 backdrop-blur z-10 shadow-sm">
+                <tr class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  <th class="px-8 py-5 border-b border-slate-200">Tanggal (Date)</th><th class="px-8 py-5 border-b border-slate-200">Ticket Number</th><th class="px-8 py-5 border-b border-slate-200">Sumber</th>
+                  <th class="px-8 py-5 border-b border-slate-200">Status</th><th class="px-8 py-5 border-b border-slate-200">Ticket Category/Tagging</th><th class="px-8 py-5 border-b border-slate-200">LENNA Tiket Category</th>
+                  <th class="px-8 py-5 border-b border-slate-200">Nama Agen</th><th class="px-8 py-5 border-b border-slate-200">SLA Eskalasi</th>
+                </tr>
+              </thead>
+              <tbody id="table-body" class="divide-y divide-slate-100/50 text-sm font-semibold text-slate-700 bg-white/30"></tbody>
+            </table>
+          </div>
+          <div class="px-8 py-5 border-t border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+            <div class="flex items-center space-x-3">
+              <span class="text-xs font-bold text-slate-500">Tampilkan</span><select id="page-size-select" onchange="changePageSize()" class="bg-white border border-slate-200 rounded-lg p-1.5 text-xs font-extrabold shadow-sm outline-none cursor-pointer"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select><span class="text-xs font-bold text-slate-500">data per halaman</span>
+            </div>
+            <div class="flex items-center space-x-2" id="pagination-buttons"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="tab-content-qa" class="hidden space-y-8">
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Rata-rata Tim QA</span><span class="text-4xl font-black text-blue-600 mt-2 block tracking-tight" id="kpi-qa-avg">0.00%</span></div><div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-4 rounded-2xl text-white shadow-lg shadow-blue-500/40 group-hover:scale-110 transition-transform"><i data-lucide="award" class="w-7 h-7"></i></div>
+        </div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Skor Tertinggi</span><span class="text-4xl font-black text-emerald-600 mt-2 block tracking-tight" id="kpi-qa-max">0.00%</span><span class="text-xs font-bold text-slate-600 block mt-1" id="kpi-qa-max-name">N/A</span></div><div class="bg-gradient-to-br from-emerald-400 to-emerald-600 p-4 rounded-2xl text-white shadow-lg shadow-emerald-500/40 group-hover:scale-110 transition-transform"><i data-lucide="sparkles" class="w-7 h-7"></i></div>
+        </div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Skor Terendah</span><span class="text-4xl font-black text-rose-500 mt-2 block tracking-tight" id="kpi-qa-min">0.00%</span><span class="text-xs font-bold text-slate-600 block mt-1" id="kpi-qa-min-name">N/A</span></div><div class="bg-gradient-to-br from-rose-400 to-rose-600 p-4 rounded-2xl text-white shadow-lg shadow-rose-500/40 group-hover:scale-110 transition-transform"><i data-lucide="trending-down" class="w-7 h-7"></i></div>
+        </div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Agen Dinilai</span><span class="text-4xl font-black text-purple-600 mt-2 block tracking-tight" id="kpi-qa-count">0</span></div><div class="bg-gradient-to-br from-purple-500 to-purple-600 p-4 rounded-2xl text-white shadow-lg shadow-purple-500/40 group-hover:scale-110 transition-transform"><i data-lucide="user-check" class="w-7 h-7"></i></div>
+        </div>
+      </section>
+
+      <section class="glass-card rounded-[2rem] overflow-hidden flex flex-col">
+        <div class="px-8 py-6 border-b border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+          <div class="flex items-center space-x-3"><div class="bg-emerald-100 p-2 rounded-xl text-emerald-600"><i data-lucide="clipboard-list" class="w-5 h-5"></i></div><h3 class="font-extrabold text-slate-800 text-lg">Penilaian QA Score</h3></div>
+          <div class="flex items-center space-x-4 flex-wrap gap-3">
+            <button onclick="downloadExcel('qa')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 shadow-md shadow-emerald-500/20">
+              <i data-lucide="download" class="w-4.5 h-4.5"></i> Unduh Excel
+            </button>
+            <button onclick="toggleDetails('wrapper-qa', 'btn-qa-toggle')" id="btn-qa-toggle" class="bg-white border border-slate-200 shadow-sm hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2">
+              <i data-lucide="eye" class="w-4.5 h-4.5"></i> Tampilkan Rincian
+            </button>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400"><i data-lucide="search" class="w-4 h-4"></i></span>
+              <input type="text" id="qa-search-input" oninput="onQaSearchChange()" placeholder="Cari Agen..." class="pl-10 pr-4 py-2.5 bg-white border border-slate-200 shadow-sm rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all w-72" />
+            </div>
+            <span class="text-xs font-extrabold text-slate-600 bg-slate-200/60 px-4 py-2.5 rounded-full" id="qa-table-row-count">Menampilkan 0 data</span>
+          </div>
+        </div>
+        
+        <div id="wrapper-qa" class="hidden transition-all duration-500">
+          <div class="overflow-x-auto scrollbar-thin">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead class="sticky top-0 bg-white/90 backdrop-blur z-10 shadow-sm">
+                <tr class="font-extrabold text-slate-600 text-center">
+                  <th class="px-6 py-4 border-b border-r border-slate-200 text-left" rowspan="2">Nama Agen</th>
+                  <th class="px-6 py-4 border-b border-r border-slate-200" colspan="3">Week 1 - May</th>
+                  <th class="px-6 py-4 border-b border-r border-slate-200" colspan="3">Week 2 - May</th>
+                  <th class="px-6 py-4 border-b border-r border-slate-200" colspan="3">Week 3 - May</th>
+                  <th class="px-6 py-4 border-b border-r border-slate-200" colspan="3">Week 4 - May</th>
+                  <th class="px-6 py-4 border-b text-center" rowspan="2">Average</th>
+                </tr>
+                <tr class="font-bold text-[11px] text-slate-500 bg-slate-50/80 text-center uppercase">
+                  <th class="px-3 py-3 border-b border-r border-slate-200">1st</th><th class="px-3 py-3 border-b border-r border-slate-200">2nd</th><th class="px-3 py-3 border-b border-r border-slate-200">3rd</th>
+                  <th class="px-3 py-3 border-b border-r border-slate-200">1st</th><th class="px-3 py-3 border-b border-r border-slate-200">2nd</th><th class="px-3 py-3 border-b border-r border-slate-200">3rd</th>
+                  <th class="px-3 py-3 border-b border-r border-slate-200">1st</th><th class="px-3 py-3 border-b border-r border-slate-200">2nd</th><th class="px-3 py-3 border-b border-r border-slate-200">3rd</th>
+                  <th class="px-3 py-3 border-b border-r border-slate-200">1st</th><th class="px-3 py-3 border-b border-r border-slate-200">2nd</th><th class="px-3 py-3 border-b border-r border-slate-200">3rd</th>
+                </tr>
+              </thead>
+              <tbody id="qa-table-body" class="divide-y divide-slate-100/50 font-semibold bg-white/30"></tbody>
+            </table>
+          </div>
+          <div class="px-8 py-5 border-t border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+            <div class="flex items-center space-x-3">
+              <span class="text-xs font-bold text-slate-500">Tampilkan</span><select id="qa-page-size-select" onchange="changeQaPageSize()" class="bg-white border border-slate-200 rounded-lg p-1.5 text-xs font-extrabold shadow-sm outline-none cursor-pointer"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select><span class="text-xs font-bold text-slate-500">data per halaman</span>
+            </div>
+            <div class="flex items-center space-x-2" id="qa-pagination-buttons"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="tab-content-rating" class="hidden space-y-8">
+      <div class="flex p-1.5 bg-white/50 backdrop-blur-md rounded-2xl shadow-sm border border-white/60 w-fit mx-auto mb-6">
+        <button onclick="switchRatingSubTab('csat')" id="sub-rating-csat" class="py-2.5 px-8 rounded-xl font-extrabold text-sm bg-white text-blue-700 shadow-sm transition-all">Customer Rating (CSAT)</button>
+        <button onclick="switchRatingSubTab('attendance')" id="sub-rating-attendance" class="py-2.5 px-8 rounded-xl font-extrabold text-sm text-slate-500 hover:text-slate-800 transition-all">Absensi Agent (Attendance)</button>
+      </div>
+
+      <div id="sub-content-csat" class="space-y-8">
+        <section class="glass-card p-6 rounded-3xl space-y-5">
+          <div class="flex items-center justify-between pb-4 border-b border-slate-200/50">
+            <div class="flex items-center space-x-3"><div class="bg-amber-100 p-2 rounded-xl text-amber-600"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i></div><h2 class="font-extrabold text-slate-800 text-lg">Filter Rating & Tanggal</h2></div>
+            <button onclick="resetRatingFilters()" class="text-xs text-amber-700 hover:text-amber-900 font-bold flex items-center gap-1.5 bg-amber-100/50 hover:bg-amber-200/50 px-4 py-2 rounded-xl transition-all"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Atur Ulang Filter Rating</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+            <div class="md:col-span-6 grid grid-cols-2 gap-4 border-r border-dashed border-slate-300 pr-4">
+              <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Mulai Tanggal</label><input type="date" id="rating-filter-start" onchange="applyRatingFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none" /></div>
+              <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Sampai Tanggal</label><input type="date" id="rating-filter-end" onchange="applyRatingFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none" /></div>
+            </div>
+            <div class="md:col-span-6">
+              <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Filter Agen (Agent)</label>
+              <select id="rating-filter-agent" onchange="applyRatingFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua Agen</option></select>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+            <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Average Rating</span><span class="text-4xl font-black text-amber-500 mt-2 block tracking-tight" id="kpi-rating-avg">0.00 / 5</span><div class="flex items-center space-x-1 mt-3" id="kpi-rating-stars"></div></div>
+            <div class="bg-gradient-to-br from-amber-400 to-amber-500 p-4 rounded-2xl text-white shadow-lg shadow-amber-500/40 group-hover:scale-110 transition-transform"><i data-lucide="star" class="w-7 h-7"></i></div>
+          </div>
+          <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+            <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Total Rating Terkumpul</span><span class="text-4xl font-black text-slate-900 mt-2 block tracking-tight" id="kpi-rating-total">0</span></div>
+            <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-4 rounded-2xl text-white shadow-lg shadow-blue-500/40 group-hover:scale-110 transition-transform"><i data-lucide="thumbs-up" class="w-7 h-7"></i></div>
+          </div>
+          <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+            <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Skor Sempurna (★5)</span><span class="text-4xl font-black text-emerald-600 mt-2 block tracking-tight" id="kpi-rating-perfect">0</span><span class="text-xs font-bold text-slate-600 block mt-2" id="kpi-rating-perfect-pct">0% dari total</span></div>
+            <div class="bg-gradient-to-br from-emerald-400 to-emerald-600 p-4 rounded-2xl text-white shadow-lg shadow-emerald-500/40 group-hover:scale-110 transition-transform"><i data-lucide="smile" class="w-7 h-7"></i></div>
+          </div>
+          <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+            <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Rating Rendah (≤3)</span><span class="text-4xl font-black text-rose-500 mt-2 block tracking-tight" id="kpi-rating-bad">0</span><span class="text-xs font-bold text-slate-600 block mt-2">Butuh perhatian khusus</span></div>
+            <div class="bg-gradient-to-br from-rose-400 to-rose-600 p-4 rounded-2xl text-white shadow-lg shadow-rose-500/40 group-hover:scale-110 transition-transform"><i data-lucide="frown" class="w-7 h-7"></i></div>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div class="glass-card p-7 rounded-3xl flex flex-col">
+            <div class="flex items-center space-x-3 pb-5 border-b border-slate-200/50 mb-6"><div class="bg-gradient-to-br from-emerald-400 to-emerald-500 p-2.5 rounded-xl text-white shadow-md shadow-emerald-500/30"><i data-lucide="trophy" class="w-5 h-5"></i></div><h3 class="font-extrabold text-slate-800 text-lg">3 Best Rating Agents</h3></div>
+            <div class="space-y-4" id="leaderboard-best-container"></div>
+          </div>
+          <div class="glass-card p-7 rounded-3xl flex flex-col">
+            <div class="flex items-center space-x-3 pb-5 border-b border-slate-200/50 mb-6"><div class="bg-gradient-to-br from-rose-400 to-rose-500 p-2.5 rounded-xl text-white shadow-md shadow-rose-500/30"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div><h3 class="font-extrabold text-slate-800 text-lg">3 Rating Terbawah</h3></div>
+            <div class="space-y-4" id="leaderboard-bottom-container"></div>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+            <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-amber-100 rounded-xl text-amber-600"><i data-lucide="pie-chart" class="w-5 h-5"></i></div> Proporsi Distribusi Bintang</h3>
+            <div class="relative flex-1 min-h-0"><canvas id="chart-rating-distribution"></canvas></div>
+          </div>
+          <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+            <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-blue-100 rounded-xl text-blue-600"><i data-lucide="users" class="w-5 h-5"></i></div> Rata-rata Rating per Agen (Top 10)</h3>
+            <div class="relative flex-1 min-h-0"><canvas id="chart-rating-agent"></canvas></div>
+          </div>
+        </section>
+
+        <section class="glass-card rounded-[2rem] overflow-hidden flex flex-col">
+          <div class="px-8 py-6 border-b border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+            <div class="flex items-center space-x-3"><div class="bg-amber-100 p-2 rounded-xl text-amber-600"><i data-lucide="star-half" class="w-5 h-5"></i></div><h3 class="font-extrabold text-slate-800 text-lg">Rincian Riwayat Rating Pelanggan</h3></div>
+            <div class="flex items-center space-x-4 flex-wrap gap-3">
+              <button onclick="downloadExcel('rating')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 shadow-md shadow-emerald-500/20">
+                <i data-lucide="download" class="w-4.5 h-4.5"></i> Unduh Excel
+              </button>
+              <button onclick="toggleDetails('wrapper-rating', 'btn-rating-toggle')" id="btn-rating-toggle" class="bg-white border border-slate-200 shadow-sm hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2">
+                <i data-lucide="eye" class="w-4.5 h-4.5"></i> Tampilkan Rincian
+              </button>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400"><i data-lucide="search" class="w-4 h-4"></i></span>
+                <input type="text" id="rating-search-input" oninput="onRatingSearchChange()" placeholder="Cari Agen..." class="pl-10 pr-4 py-2.5 bg-white border border-slate-200 shadow-sm rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all w-72" />
+              </div>
+              <span class="text-xs font-extrabold text-slate-600 bg-slate-200/60 px-4 py-2.5 rounded-full" id="rating-table-row-count">Menampilkan 0 data</span>
+            </div>
+          </div>
+          
+          <div id="wrapper-rating" class="hidden transition-all duration-500">
+            <div class="overflow-x-auto scrollbar-thin">
+              <table class="w-full text-left border-collapse">
+                <thead class="sticky top-0 bg-white/90 backdrop-blur z-10 shadow-sm">
+                  <tr class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider bg-slate-50/80">
+                    <th class="px-8 py-5 border-b border-slate-200">Tanggal (Date)</th><th class="px-8 py-5 border-b border-slate-200 text-center">Rating</th>
+                    <th class="px-8 py-5 border-b border-slate-200">Nama Agen (Agent)</th><th class="px-8 py-5 border-b border-slate-200">Group Agent</th>
+                    <th class="px-8 py-5 border-b border-slate-200">Brand</th><th class="px-8 py-5 border-b border-slate-200">Business Unit</th>
+                  </tr>
+                </thead>
+                <tbody id="rating-table-body" class="divide-y divide-slate-100/50 text-sm font-semibold text-slate-700 bg-white/30"></tbody>
+              </table>
+            </div>
+            <div class="px-8 py-5 border-t border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+              <div class="flex items-center space-x-3">
+                <span class="text-xs font-bold text-slate-500">Tampilkan</span>
+                <select id="rating-page-size-select" onchange="changeRatingPageSize()" class="bg-white border border-slate-200 rounded-lg p-1.5 text-xs font-extrabold shadow-sm outline-none cursor-pointer"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select>
+                <span class="text-xs font-bold text-slate-500">data per halaman</span>
+              </div>
+              <div class="flex items-center space-x-2" id="rating-pagination-buttons"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="sub-content-attendance" class="space-y-8 hidden">
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+            <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Rata-rata Presensi Tim</span><span class="text-4xl font-black text-blue-600 mt-2 block tracking-tight" id="kpi-attend-avg">0.00%</span></div>
+            <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-4 rounded-2xl text-white shadow-lg shadow-blue-500/40 group-hover:scale-110 transition-transform"><i data-lucide="calendar-check" class="w-7 h-7"></i></div>
+          </div>
+          <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+            <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Presensi Sempurna (100%)</span><span class="text-4xl font-black text-emerald-600 mt-2 block tracking-tight" id="kpi-attend-perfect">0</span><span class="text-xs font-bold text-slate-600 block mt-2">Agen berdedikasi tinggi</span></div>
+            <div class="bg-gradient-to-br from-emerald-400 to-emerald-600 p-4 rounded-2xl text-white shadow-lg shadow-emerald-500/40 group-hover:scale-110 transition-transform"><i data-lucide="shield-check" class="w-7 h-7"></i></div>
+          </div>
+          <div class="glass-card p-6 rounded-3xl flex items-center justify-between group">
+            <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Butuh Peningkatan (&lt;90%)</span><span class="text-4xl font-black text-rose-500 mt-2 block tracking-tight" id="kpi-attend-low">0</span><span class="text-xs font-bold text-slate-600 block mt-2">Perlu pembinaan khusus</span></div>
+            <div class="bg-gradient-to-br from-rose-400 to-rose-600 p-4 rounded-2xl text-white shadow-lg shadow-rose-500/40 group-hover:scale-110 transition-transform"><i data-lucide="alert-octagon" class="w-7 h-7"></i></div>
+          </div>
+        </section>
+
+        <section class="glass-card rounded-[2rem] overflow-hidden flex flex-col">
+          <div class="px-8 py-6 border-b border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+            <div class="flex items-center space-x-3"><div class="bg-blue-100 p-2 rounded-xl text-blue-600"><i data-lucide="calendar-days" class="w-5 h-5"></i></div><h3 class="font-extrabold text-slate-800 text-lg">Laporan Kehadiran & Presensi Tim</h3></div>
+            <div class="flex items-center space-x-4 flex-wrap gap-3">
+              <button onclick="downloadExcel('attendance')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 shadow-md shadow-emerald-500/20">
+                <i data-lucide="download" class="w-4.5 h-4.5"></i> Unduh Excel
+              </button>
+              <button onclick="toggleDetails('wrapper-attend', 'btn-attend-toggle')" id="btn-attend-toggle" class="bg-white border border-slate-200 shadow-sm hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2">
+                <i data-lucide="eye" class="w-4.5 h-4.5"></i> Tampilkan Rincian
+              </button>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400"><i data-lucide="search" class="w-4 h-4"></i></span>
+                <input type="text" id="attend-search-input" oninput="onAttendSearchChange()" placeholder="Cari NIK / Nama Agen..." class="pl-10 pr-4 py-2.5 bg-white border border-slate-200 shadow-sm rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all w-72" />
+              </div>
+              <span class="text-xs font-extrabold text-slate-600 bg-slate-200/60 px-4 py-2.5 rounded-full" id="attend-table-row-count">Menampilkan 0 data</span>
+            </div>
+          </div>
+          
+          <div id="wrapper-attend" class="hidden transition-all duration-500">
+            <div class="overflow-x-auto scrollbar-thin">
+              <table class="w-full text-left border-collapse">
+                <thead class="sticky top-0 bg-white/90 backdrop-blur z-10 shadow-sm">
+                  <tr class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider bg-slate-50/80">
+                    <th class="px-8 py-5 border-b border-slate-200">NIK</th><th class="px-8 py-5 border-b border-slate-200">Nama Agen Name</th>
+                    <th class="px-8 py-5 border-b border-slate-200 text-center">Persentase Presensi</th><th class="px-8 py-5 border-b border-slate-200">Status Indikator</th>
+                  </tr>
+                </thead>
+                <tbody id="attend-table-body" class="divide-y divide-slate-100/50 text-sm font-semibold text-slate-700 bg-white/30"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div id="tab-content-ppid" class="hidden space-y-8">
+      <section class="glass-card p-6 rounded-3xl space-y-5">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200/50">
+          <div class="flex items-center space-x-3"><div class="bg-blue-100 p-2 rounded-xl text-blue-600"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i></div><h2 class="font-extrabold text-slate-800 text-lg">Filter PPID & Tanggal</h2></div>
+          <button onclick="resetPpidFilters()" class="text-xs text-blue-700 hover:text-blue-900 font-bold flex items-center gap-1.5 bg-blue-100/50 hover:bg-blue-200/50 px-4 py-2 rounded-xl transition-all"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Atur Ulang Filter PPID</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div class="md:col-span-4 grid grid-cols-2 gap-4 border-r border-dashed border-slate-300 pr-4">
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Mulai Tanggal</label><input type="date" id="ppid-filter-start" onchange="applyPpidFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none" /></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Sampai Tanggal</label><input type="date" id="ppid-filter-end" onchange="applyPpidFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none" /></div>
+          </div>
+          <div class="md:col-span-8 grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Agent Offline</label><select id="ppid-filter-agent" onchange="applyPpidFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua Agent</option></select></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Jenis Aduan</label><select id="ppid-filter-jenis" onchange="applyPpidFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua Jenis</option></select></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">UKER</label><select id="ppid-filter-uker" onchange="applyPpidFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua UKER</option></select></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Status Aduan</label><select id="ppid-filter-status" onchange="applyPpidFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua Status</option></select></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-6">
+        <div class="glass-card p-5 rounded-3xl flex items-center justify-between group"><div><span class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">Total Aduan</span><span class="text-3xl font-black text-slate-900 mt-1 block tracking-tight" id="kpi-ppid-total">0</span></div><div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-3 rounded-2xl text-white shadow-lg shadow-blue-500/40 group-hover:scale-110 transition-transform"><i data-lucide="scroll" class="w-6 h-6"></i></div></div>
+        <div class="glass-card p-5 rounded-3xl flex items-center justify-between group"><div><span class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">Solved Rate</span><span class="text-3xl font-black text-emerald-600 mt-1 block tracking-tight" id="kpi-ppid-solved">0%</span></div><div class="bg-gradient-to-br from-emerald-400 to-emerald-600 p-3 rounded-2xl text-white shadow-lg shadow-emerald-500/40 group-hover:scale-110 transition-transform"><i data-lucide="check-circle" class="w-6 h-6"></i></div></div>
+        <div class="glass-card p-5 rounded-3xl flex items-center justify-between group"><div><span class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">On Progress</span><span class="text-3xl font-black text-indigo-600 mt-1 block tracking-tight" id="kpi-ppid-progress">0</span></div><div class="bg-gradient-to-br from-indigo-500 to-indigo-600 p-3 rounded-2xl text-white shadow-lg shadow-indigo-500/40 group-hover:scale-110 transition-transform"><i data-lucide="loader-2" class="w-6 h-6 animate-spin"></i></div></div>
+        <div class="glass-card p-5 rounded-3xl flex items-center justify-between group"><div><span class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">Jenis Informasi</span><span class="text-3xl font-black text-teal-600 mt-1 block tracking-tight" id="kpi-ppid-informasi">0</span></div><div class="bg-gradient-to-br from-teal-400 to-teal-600 p-3 rounded-2xl text-white shadow-lg shadow-teal-500/40 group-hover:scale-110 transition-transform"><i data-lucide="info" class="w-6 h-6"></i></div></div>
+        <div class="glass-card p-5 rounded-3xl flex items-center justify-between group"><div><span class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">Jenis Pengaduan</span><span class="text-3xl font-black text-rose-500 mt-1 block tracking-tight" id="kpi-ppid-pengaduan">0</span></div><div class="bg-gradient-to-br from-rose-400 to-rose-600 p-3 rounded-2xl text-white shadow-lg shadow-rose-500/40 group-hover:scale-110 transition-transform"><i data-lucide="help-circle" class="w-6 h-6"></i></div></div>
+        <div class="glass-card p-5 rounded-3xl flex items-center justify-between group"><div><span class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">Agent Offline</span><span class="text-3xl font-black text-purple-600 mt-1 block tracking-tight" id="kpi-ppid-agents">0</span></div><div class="bg-gradient-to-br from-purple-500 to-purple-600 p-3 rounded-2xl text-white shadow-lg shadow-purple-500/40 group-hover:scale-110 transition-transform"><i data-lucide="users" class="w-6 h-6"></i></div></div>
+      </section>
+
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[400px] lg:col-span-2">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-blue-100 rounded-xl text-blue-600"><i data-lucide="activity" class="w-5 h-5"></i></div> Tren Volume Aduan PPID Per Hari</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-ppid-timeline"></canvas></div>
+        </div>
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[400px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-teal-100 rounded-xl text-teal-600"><i data-lucide="help-circle" class="w-5 h-5"></i></div> Proporsi Jenis Aduan</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-ppid-jenis-aduan"></canvas></div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-purple-100 rounded-xl text-purple-600"><i data-lucide="user-check" class="w-5 h-5"></i></div> Distribusi per Agent Offline</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-ppid-agent-offline"></canvas></div>
+        </div>
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-indigo-100 rounded-xl text-indigo-600"><i data-lucide="building-2" class="w-5 h-5"></i></div> Distribusi Unit Kerja (UKER)</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-ppid-uker"></canvas></div>
+        </div>
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-amber-100 rounded-xl text-amber-600"><i data-lucide="bar-chart" class="w-5 h-5"></i></div> Top 5 Category</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-ppid-category"></canvas></div>
+        </div>
+      </section>
+
+      <section class="glass-card rounded-[2rem] overflow-hidden flex flex-col">
+        <div class="px-8 py-6 border-b border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+          <div class="flex items-center space-x-3"><div class="bg-blue-100 p-2 rounded-xl text-blue-600"><i data-lucide="list" class="w-5 h-5"></i></div><h3 class="font-extrabold text-slate-800 text-lg">Rincian Laporan Agent Offline PPID</h3></div>
+          <div class="flex items-center space-x-4 flex-wrap gap-3">
+            <button onclick="downloadExcel('ppid')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 shadow-md shadow-emerald-500/20">
+              <i data-lucide="download" class="w-4.5 h-4.5"></i> Unduh Excel
+            </button>
+            <button onclick="toggleDetails('wrapper-ppid', 'btn-ppid-toggle')" id="btn-ppid-toggle" class="bg-white border border-slate-200 shadow-sm hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2">
+              <i data-lucide="eye" class="w-4.5 h-4.5"></i> Tampilkan Rincian
+            </button>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400"><i data-lucide="search" class="w-4 h-4"></i></span>
+              <input type="text" id="ppid-search-input" oninput="onPpidSearchChange()" placeholder="Cari No Tiket..." class="pl-10 pr-4 py-2.5 bg-white border border-slate-200 shadow-sm rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all w-72" />
+            </div>
+            <span class="text-xs font-extrabold text-slate-600 bg-slate-200/60 px-4 py-2.5 rounded-full" id="ppid-table-row-count">Menampilkan 0 data</span>
+          </div>
+        </div>
+        
+        <div id="wrapper-ppid" class="hidden transition-all duration-500">
+          <div class="overflow-x-auto scrollbar-thin">
+            <table class="w-full text-left border-collapse">
+              <thead class="sticky top-0 bg-white/90 backdrop-blur z-10 shadow-sm">
+                <tr class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider bg-slate-50/80">
+                  <th class="px-8 py-5 border-b border-slate-200">Tanggal (Date)</th><th class="px-8 py-5 border-b border-slate-200">Ticket Number</th>
+                  <th class="px-8 py-5 border-b border-slate-200">Agent Offline</th><th class="px-8 py-5 border-b border-slate-200">Jenis Aduan</th>
+                  <th class="px-8 py-5 border-b border-slate-200">Tag/Category</th><th class="px-8 py-5 border-b border-slate-200">UKER</th>
+                  <th class="px-8 py-5 border-b border-slate-200">Status Pelapor</th><th class="px-8 py-5 border-b border-slate-200">Status Aduan</th>
+                  <th class="px-8 py-5 border-b border-slate-200">SLA Eskalasi</th>
+                </tr>
+              </thead>
+              <tbody id="ppid-table-body" class="divide-y divide-slate-100/50 text-sm font-semibold text-slate-700 bg-white/30"></tbody>
+            </table>
+          </div>
+          <div class="px-8 py-5 border-t border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+            <div class="flex items-center space-x-3">
+              <span class="text-xs font-bold text-slate-500">Tampilkan</span><select id="ppid-page-size-select" onchange="changePpidPageSize()" class="bg-white border border-slate-200 rounded-lg p-1.5 text-xs font-extrabold shadow-sm outline-none cursor-pointer"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select><span class="text-xs font-bold text-slate-500">data per halaman</span>
+            </div>
+            <div class="flex items-center space-x-2" id="ppid-pagination-buttons"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="tab-content-outbound" class="hidden space-y-8">
+      <section class="glass-card p-6 rounded-3xl space-y-5">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200/50">
+          <div class="flex items-center space-x-3"><div class="bg-violet-100 p-2 rounded-xl text-violet-600"><i data-lucide="phone-outgoing" class="w-5 h-5"></i></div><h2 class="font-extrabold text-slate-800 text-lg">Filter Outbound & Tanggal</h2></div>
+          <button onclick="resetOutboundFilters()" class="text-xs text-violet-700 hover:text-violet-900 font-bold flex items-center gap-1.5 bg-violet-100/50 hover:bg-violet-200/50 px-4 py-2 rounded-xl transition-all"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Atur Ulang Filter Outbound</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div class="md:col-span-6 grid grid-cols-2 gap-4 border-r border-dashed border-slate-300 pr-4">
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Mulai Tanggal</label><input type="date" id="outbound-filter-start" onchange="applyOutboundFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-violet-300 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none" /></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Sampai Tanggal</label><input type="date" id="outbound-filter-end" onchange="applyOutboundFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-violet-300 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none" /></div>
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Filter Agent</label>
+            <select id="outbound-filter-agent" onchange="applyOutboundFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-violet-300 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua Agent</option></select>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group"><div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Total Calls</span><span class="text-4xl font-black text-slate-900 mt-2 block tracking-tight" id="kpi-outbound-total">0</span></div><div class="bg-gradient-to-br from-indigo-500 to-indigo-600 p-4 rounded-2xl text-white shadow-lg shadow-indigo-500/40 group-hover:scale-110 transition-transform"><i data-lucide="phone" class="w-7 h-7"></i></div></div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group"><div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Answered Rate (ASR)</span><span class="text-4xl font-black text-emerald-600 mt-2 block tracking-tight" id="kpi-outbound-asr">0%</span></div><div class="bg-gradient-to-br from-emerald-400 to-emerald-600 p-4 rounded-2xl text-white shadow-lg shadow-emerald-500/40 group-hover:scale-110 transition-transform"><i data-lucide="phone-call" class="w-7 h-7"></i></div></div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group"><div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Answered Calls</span><span class="text-4xl font-black text-teal-600 mt-2 block tracking-tight" id="kpi-outbound-answered">0</span></div><div class="bg-gradient-to-br from-teal-400 to-teal-600 p-4 rounded-2xl text-white shadow-lg shadow-teal-500/40 group-hover:scale-110 transition-transform"><i data-lucide="smile" class="w-7 h-7"></i></div></div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group"><div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">No Answer / Busy</span><span class="text-4xl font-black text-rose-600 mt-2 block tracking-tight" id="kpi-outbound-noanswer">0</span></div><div class="bg-gradient-to-br from-rose-400 to-rose-600 p-4 rounded-2xl text-white shadow-lg shadow-rose-500/40 group-hover:scale-110 transition-transform"><i data-lucide="phone-missed" class="w-7 h-7"></i></div></div>
+      </section>
+
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px] lg:col-span-2">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-violet-100 rounded-xl text-violet-600"><i data-lucide="activity" class="w-5 h-5"></i></div> Tren Volume Panggilan Per Hari</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-outbound-timeline"></canvas></div>
+        </div>
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-violet-100 rounded-xl text-violet-600"><i data-lucide="pie-chart" class="w-5 h-5"></i></div> Rasio Status Panggilan</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-outbound-event"></canvas></div>
+        </div>
+      </section>
+
+      <section class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+        <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-violet-100 rounded-xl text-violet-600"><i data-lucide="user" class="w-5 h-5"></i></div> Distribusi Panggilan Terbanyak Per Agent</h3>
+        <div class="relative flex-1 min-h-0"><canvas id="chart-outbound-agent"></canvas></div>
+      </section>
+
+      <section class="glass-card rounded-[2rem] overflow-hidden flex flex-col">
+        <div class="px-8 py-6 border-b border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+          <div class="flex items-center space-x-3"><div class="bg-violet-100 p-2 rounded-xl text-violet-600"><i data-lucide="table" class="w-5 h-5"></i></div><h3 class="font-extrabold text-slate-800 text-lg">Log Panggilan Outbound</h3></div>
+          <div class="flex items-center space-x-4 flex-wrap gap-3">
+            <button onclick="downloadExcel('outbound')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 shadow-md shadow-emerald-500/20">
+              <i data-lucide="download" class="w-4.5 h-4.5"></i> Unduh Excel
+            </button>
+            <button onclick="toggleDetails('wrapper-outbound', 'btn-outbound-toggle')" id="btn-outbound-toggle" class="bg-white border border-slate-200 shadow-sm hover:bg-violet-50 hover:text-violet-700 hover:border-violet-300 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2">
+              <i data-lucide="eye" class="w-4.5 h-4.5"></i> Tampilkan Rincian
+            </button>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400"><i data-lucide="search" class="w-4 h-4"></i></span>
+              <input type="text" id="outbound-search-input" oninput="onOutboundSearchChange()" placeholder="Cari Nama Agent..." class="pl-10 pr-4 py-2.5 bg-white border border-slate-200 shadow-sm rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 transition-all w-72" />
+            </div>
+            <span class="text-xs font-extrabold text-slate-600 bg-slate-200/60 px-4 py-2.5 rounded-full" id="outbound-table-row-count">Menampilkan 0 data</span>
+          </div>
+        </div>
+        
+        <div id="wrapper-outbound" class="hidden transition-all duration-500">
+          <div class="overflow-x-auto scrollbar-thin">
+            <table class="w-full text-left border-collapse">
+              <thead class="sticky top-0 bg-white/90 backdrop-blur z-10 shadow-sm">
+                <tr class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider bg-slate-50/80">
+                  <th class="px-8 py-5 border-b border-slate-200">Call Start (Waktu Panggilan)</th><th class="px-8 py-5 border-b border-slate-200">Name (Nama Agent)</th><th class="px-8 py-5 border-b border-slate-200">Call To (Nomor HP)</th><th class="px-8 py-5 border-b border-slate-200">Event (Status)</th>
+                </tr>
+              </thead>
+              <tbody id="outbound-table-body" class="divide-y divide-slate-100/50 text-sm font-semibold text-slate-700 bg-white/30"></tbody>
+            </table>
+          </div>
+          <div class="px-8 py-5 border-t border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+            <div class="flex items-center space-x-3">
+              <span class="text-xs font-bold text-slate-500">Tampilkan</span><select id="outbound-page-size-select" onchange="changeOutboundPageSize()" class="bg-white border border-slate-200 rounded-lg p-1.5 text-xs font-extrabold shadow-sm outline-none cursor-pointer"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select><span class="text-xs font-bold text-slate-500">data per halaman</span>
+            </div>
+            <div class="flex items-center space-x-2" id="outbound-pagination-buttons"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="tab-content-inbound" class="hidden space-y-8">
+      <section class="glass-card p-6 rounded-3xl space-y-5">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200/50">
+          <div class="flex items-center space-x-3"><div class="bg-blue-100 p-2 rounded-xl text-blue-600"><i data-lucide="phone-incoming" class="w-5 h-5"></i></div><h2 class="font-extrabold text-slate-800 text-lg">Filter Inbound & Tanggal</h2></div>
+          <button onclick="resetInboundFilters()" class="text-xs text-blue-700 hover:text-blue-900 font-bold flex items-center gap-1.5 bg-blue-100/50 hover:bg-blue-200/50 px-4 py-2 rounded-xl transition-all"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Atur Ulang Filter Inbound</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div class="md:col-span-6 grid grid-cols-2 gap-4 border-r border-dashed border-slate-300 pr-4">
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Mulai Tanggal</label><input type="date" id="inbound-filter-start" onchange="applyInboundFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none" /></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Sampai Tanggal</label><input type="date" id="inbound-filter-end" onchange="applyInboundFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none" /></div>
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Filter Status</label>
+            <select id="inbound-filter-status" onchange="applyInboundFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer">
+              <option value="">Semua Status</option><option value="Eskalasi">Eskalasi</option><option value="Solved">Solved</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group"><div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Total Aduan Inbound</span><span class="text-4xl font-black text-slate-900 mt-2 block tracking-tight" id="kpi-inbound-total">0</span></div><div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-4 rounded-2xl text-white shadow-lg shadow-blue-500/40 group-hover:scale-110 transition-transform"><i data-lucide="phone-call" class="w-7 h-7"></i></div></div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group"><div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Eskalasi Rate</span><span class="text-4xl font-black text-amber-500 mt-2 block tracking-tight" id="kpi-inbound-eskalasi-rate">0%</span></div><div class="bg-gradient-to-br from-amber-400 to-amber-500 p-4 rounded-2xl text-white shadow-lg shadow-amber-500/40 group-hover:scale-110 transition-transform"><i data-lucide="alert-circle" class="w-7 h-7"></i></div></div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group"><div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Total Eskalasi </span><span class="text-4xl font-black text-rose-600 mt-2 block tracking-tight" id="kpi-inbound-eskalasi">0</span></div><div class="bg-gradient-to-br from-rose-400 to-rose-600 p-4 rounded-2xl text-white shadow-lg shadow-rose-500/40 group-hover:scale-110 transition-transform"><i data-lucide="send" class="w-7 h-7"></i></div></div>
+        <div class="glass-card p-6 rounded-3xl flex items-center justify-between group"><div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Total Solved </span><span class="text-4xl font-black text-emerald-600 mt-2 block tracking-tight" id="kpi-inbound-solved">0</span></div><div class="bg-gradient-to-br from-emerald-400 to-emerald-600 p-4 rounded-2xl text-white shadow-lg shadow-emerald-500/40 group-hover:scale-110 transition-transform"><i data-lucide="check-circle" class="w-7 h-7"></i></div></div>
+      </section>
+
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px] lg:col-span-2">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-blue-100 rounded-xl text-blue-600"><i data-lucide="activity" class="w-5 h-5"></i></div> Tren Total Aduan Per Hari</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-inbound-timeline"></canvas></div>
+        </div>
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-blue-100 rounded-xl text-blue-600"><i data-lucide="pie-chart" class="w-5 h-5"></i></div> Proporsi Tagging Aduan (Top 5)</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-inbound-tagging"></canvas></div>
+        </div>
+      </section>
+
+      <section class="glass-card rounded-[2rem] overflow-hidden flex flex-col">
+        <div class="px-8 py-6 border-b border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+          <div class="flex items-center space-x-3"><div class="bg-blue-100 p-2 rounded-xl text-blue-600"><i data-lucide="table" class="w-5 h-5"></i></div><h3 class="font-extrabold text-slate-800 text-lg">Log Inbound Tickets (Eskalasi & SOLVED)</h3></div>
+          <div class="flex items-center space-x-4 flex-wrap gap-3">
+            <button onclick="downloadExcel('inbound')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 shadow-md shadow-emerald-500/20">
+              <i data-lucide="download" class="w-4.5 h-4.5"></i> Unduh Excel
+            </button>
+            <button onclick="toggleDetails('wrapper-inbound', 'btn-inbound-toggle')" id="btn-inbound-toggle" class="bg-white border border-slate-200 shadow-sm hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2">
+              <i data-lucide="eye" class="w-4.5 h-4.5"></i> Tampilkan Rincian
+            </button>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400"><i data-lucide="search" class="w-4 h-4"></i></span>
+              <input type="text" id="inbound-search-input" oninput="onInboundSearchChange()" placeholder="Cari Ticket Number / Tagging..." class="pl-10 pr-4 py-2.5 bg-white border border-slate-200 shadow-sm rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all w-72" />
+            </div>
+            <span class="text-xs font-extrabold text-slate-600 bg-slate-200/60 px-4 py-2.5 rounded-full" id="inbound-table-row-count">Menampilkan 0 data</span>
+          </div>
+        </div>
+        
+        <div id="wrapper-inbound" class="hidden transition-all duration-500">
+          <div class="overflow-x-auto scrollbar-thin">
+            <table class="w-full text-left border-collapse">
+              <thead class="sticky top-0 bg-white/90 backdrop-blur z-10 shadow-sm">
+                <tr class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider bg-slate-50/80">
+                  <th class="px-8 py-5 border-b border-slate-200">Tanggal Aduan</th><th class="px-8 py-5 border-b border-slate-200">Ticket Number</th>
+                  <th class="px-8 py-5 border-b border-slate-200">Tagging</th><th class="px-8 py-5 border-b border-slate-200">Status</th>
+                  <th class="px-8 py-5 border-b border-slate-200">SLA Eskalasi</th>
+                </tr>
+              </thead>
+              <tbody id="inbound-table-body" class="divide-y divide-slate-100/50 text-sm font-semibold text-slate-700 bg-white/30"></tbody>
+            </table>
+          </div>
+          <div class="px-8 py-5 border-t border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+            <div class="flex items-center space-x-3">
+              <span class="text-xs font-bold text-slate-500">Tampilkan</span><select id="inbound-page-size-select" onchange="changeInboundPageSize()" class="bg-white border border-slate-200 rounded-lg p-1.5 text-xs font-extrabold shadow-sm outline-none cursor-pointer"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select><span class="text-xs font-bold text-slate-500">data per halaman</span>
+            </div>
+            <div class="flex items-center space-x-2" id="inbound-pagination-buttons"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="tab-content-sme" class="hidden space-y-8">
+      <section class="glass-card p-6 rounded-3xl space-y-5">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200/50">
+          <div class="flex items-center space-x-3"><div class="bg-amber-100 p-2 rounded-xl text-amber-600"><i data-lucide="briefcase" class="w-5 h-5"></i></div><h2 class="font-extrabold text-slate-800 text-lg">Filter SME & Waktu</h2></div>
+          <button onclick="resetSmeFilters()" class="text-xs text-amber-700 hover:text-amber-900 font-bold flex items-center gap-1.5 bg-amber-100/50 hover:bg-amber-200/50 px-4 py-2 rounded-xl transition-all"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Atur Ulang Filter</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div class="md:col-span-6 grid grid-cols-2 gap-4 border-r border-dashed border-slate-300 pr-4">
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Mulai Tanggal</label><input type="date" id="sme-filter-start" onchange="applySmeFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer" /></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Sampai Tanggal</label><input type="date" id="sme-filter-end" onchange="applySmeFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer" /></div>
+          </div>
+          <div class="md:col-span-6 grid grid-cols-2 gap-4">
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Filter Bulan</label><select id="sme-filter-month" onchange="applySmeFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua Bulan</option></select></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Filter Tagging</label><select id="sme-filter-tagging" onchange="applySmeFilters()" class="w-full bg-white/80 border border-slate-200 hover:border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl p-3 text-sm font-bold transition-all outline-none cursor-pointer"><option value="">Semua Tagging</option></select></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div onclick="setSmeCardFilter('')" id="sme-card-all" class="cursor-pointer glass-card p-6 rounded-3xl flex items-center justify-between group ring-2 ring-transparent ring-offset-2">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Total Aduan SME</span><span class="text-4xl font-black text-slate-900 mt-2 block tracking-tight" id="kpi-sme-total">0</span><span class="text-[10px] font-bold text-slate-400 mt-2 block">Klik untuk lihat semua</span></div><div class="bg-gradient-to-br from-slate-400 to-slate-600 p-4 rounded-2xl text-white shadow-lg shadow-slate-500/40 group-hover:scale-110 transition-transform"><i data-lucide="layers" class="w-7 h-7"></i></div>
+        </div>
+        <div onclick="setSmeCardFilter('dedicated')" id="sme-card-dedicated" class="cursor-pointer glass-card p-6 rounded-3xl flex items-center justify-between group ring-2 ring-transparent ring-offset-2">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Eskalasi Dedicated Agent</span><span class="text-4xl font-black text-amber-600 mt-2 block tracking-tight" id="kpi-sme-dedicated">0</span><span class="text-[10px] font-bold text-slate-400 mt-2 block">Klik untuk memfilter tabel</span></div><div class="bg-gradient-to-br from-amber-400 to-amber-500 p-4 rounded-2xl text-white shadow-lg shadow-amber-500/40 group-hover:scale-110 transition-transform"><i data-lucide="user-cog" class="w-7 h-7"></i></div>
+        </div>
+        <div onclick="setSmeCardFilter('uker')" id="sme-card-uker" class="cursor-pointer glass-card p-6 rounded-3xl flex items-center justify-between group ring-2 ring-transparent ring-offset-2">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Eskalasi UKER</span><span class="text-4xl font-black text-blue-600 mt-2 block tracking-tight" id="kpi-sme-uker">0</span><span class="text-[10px] font-bold text-slate-400 mt-2 block">Klik untuk memfilter tabel</span></div><div class="bg-gradient-to-br from-blue-500 to-blue-600 p-4 rounded-2xl text-white shadow-lg shadow-blue-500/40 group-hover:scale-110 transition-transform"><i data-lucide="building" class="w-7 h-7"></i></div>
+        </div>
+        <div onclick="setSmeCardFilter('regular')" id="sme-card-regular" class="cursor-pointer glass-card p-6 rounded-3xl flex items-center justify-between group ring-2 ring-transparent ring-offset-2">
+          <div><span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block">Eskalasi Reg Outbound</span><span class="text-4xl font-black text-purple-600 mt-2 block tracking-tight" id="kpi-sme-regular">0</span><span class="text-[10px] font-bold text-slate-400 mt-2 block">Klik untuk memfilter tabel</span></div><div class="bg-gradient-to-br from-purple-500 to-purple-600 p-4 rounded-2xl text-white shadow-lg shadow-purple-500/40 group-hover:scale-110 transition-transform"><i data-lucide="phone-forwarded" class="w-7 h-7"></i></div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-amber-100 rounded-xl text-amber-600"><i data-lucide="calendar" class="w-5 h-5"></i></div> Tren Aduan Bulanan</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-sme-monthly"></canvas></div>
+        </div>
+        <div class="glass-card p-7 rounded-3xl flex flex-col h-[420px]">
+          <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-blue-100 rounded-xl text-blue-600"><i data-lucide="calendar-days" class="w-5 h-5"></i></div> Tren Aduan Harian</h3>
+          <div class="relative flex-1 min-h-0"><canvas id="chart-sme-daily"></canvas></div>
+        </div>
+      </section>
+
+      <section class="glass-card p-7 rounded-3xl flex flex-col h-[440px]">
+        <h3 class="font-extrabold text-slate-800 text-lg flex items-center gap-3 mb-6"><div class="p-2 bg-emerald-100 rounded-xl text-emerald-600"><i data-lucide="bar-chart-2" class="w-5 h-5"></i></div> Top 10 Kategori Aduan (Tagging)</h3>
+        <div class="relative flex-1 min-h-0"><canvas id="chart-sme-category"></canvas></div>
+      </section>
+
+      <section class="glass-card rounded-[2rem] overflow-hidden flex flex-col" id="sme-table-section">
+        <div class="px-8 py-6 border-b border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+          <div class="flex items-center space-x-3"><div class="bg-amber-100 p-2 rounded-xl text-amber-600"><i data-lucide="table" class="w-5 h-5"></i></div><h3 class="font-extrabold text-slate-800 text-lg">Log Data SME <span id="sme-table-indicator" class="text-amber-600"></span></h3></div>
+          <div class="flex items-center space-x-4 flex-wrap gap-3">
+            <button onclick="downloadExcel('sme')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 shadow-md shadow-emerald-500/20">
+              <i data-lucide="download" class="w-4.5 h-4.5"></i> Unduh Excel
+            </button>
+            <button onclick="toggleDetails('wrapper-sme', 'btn-sme-toggle')" id="btn-sme-toggle" class="bg-white border border-slate-200 shadow-sm hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2">
+              <i data-lucide="eye" class="w-4.5 h-4.5"></i> Tampilkan Rincian
+            </button>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400"><i data-lucide="search" class="w-4 h-4"></i></span>
+              <input type="text" id="sme-search-input" oninput="onSmeSearchChange()" placeholder="Cari Uker / Tagging..." class="pl-10 pr-4 py-2.5 bg-white border border-slate-200 shadow-sm rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all w-72" />
+            </div>
+            <span class="text-xs font-extrabold text-slate-600 bg-slate-200/60 px-4 py-2.5 rounded-full" id="sme-table-row-count">Menampilkan 0 data</span>
+          </div>
+        </div>
+        
+        <div id="wrapper-sme" class="hidden transition-all duration-500">
+          <div class="overflow-x-auto scrollbar-thin">
+            <table class="w-full text-left border-collapse">
+              <thead class="sticky top-0 bg-white/90 backdrop-blur z-10 shadow-sm">
+                <tr class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider bg-slate-50/80">
+                  <th class="px-8 py-5 border-b border-slate-200">Tanggal Aduan</th><th class="px-8 py-5 border-b border-slate-200">Channel</th>
+                  <th class="px-8 py-5 border-b border-slate-200">Tagging</th><th class="px-8 py-5 border-b border-slate-200">UKER</th>
+                  <th class="px-8 py-5 border-b border-slate-200">Status Dokumen</th><th class="px-8 py-5 border-b border-slate-200">Status Aduan</th>
+                </tr>
+              </thead>
+              <tbody id="sme-table-body" class="divide-y divide-slate-100/50 text-sm font-semibold text-slate-700 bg-white/30"></tbody>
+            </table>
+          </div>
+          <div class="px-8 py-5 border-t border-slate-200/50 flex items-center justify-between flex-wrap gap-4 bg-white/40">
+            <div class="flex items-center space-x-3">
+              <span class="text-xs font-bold text-slate-500">Tampilkan</span><select id="sme-page-size-select" onchange="changeSmePageSize()" class="bg-white border border-slate-200 rounded-lg p-1.5 text-xs font-extrabold shadow-sm outline-none cursor-pointer"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select><span class="text-xs font-bold text-slate-500">data per halaman</span>
+            </div>
+            <div class="flex items-center space-x-2" id="sme-pagination-buttons"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <script>
+    Chart.register(ChartDataLabels);
+    Chart.defaults.plugins.datalabels = { color: '#475569', font: { weight: '800', size: 10, family: "'Plus Jakarta Sans', sans-serif" }, formatter: Math.round, display: function(ctx) { return ctx.dataset.data[ctx.dataIndex] > 0 ? ctx.dataset.data[ctx.dataIndex] : null; } };
+
+    let activeTab = 'ticket'; let ratingSubTab = 'csat'; 
+    let rawDataset = []; let filteredDataset = []; let rawQaDataset = []; let filteredQaDataset = []; let rawRatingDataset = []; let filteredRatingDataset = []; let rawPpidDataset = []; let filteredPpidDataset = []; let rawOutboundDataset = []; let filteredOutboundDataset = []; let rawAttendDataset = []; let filteredAttendDataset = []; let rawInboundDataset = []; let filteredInboundDataset = []; let rawSmeDataset = []; let filteredSmeDataset = [];
+    let minDateVal = ""; let maxDateVal = ""; let minRatingDateVal = ""; let maxRatingDateVal = ""; let minPpidDateVal = ""; let maxPpidDateVal = ""; let minOutboundDateVal = ""; let maxOutboundDateVal = ""; let minInboundDateVal = ""; let maxInboundDateVal = ""; let minSmeDateVal = ""; let maxSmeDateVal = "";
+    let currentPage = 1; let pageSize = 10; let currentQaPage = 1; let qaPageSize = 10; let currentRatingPage = 1; let ratingPageSize = 10; let currentPpidPage = 1; let ppidPageSize = 10; let currentOutboundPage = 1; let outboundPageSize = 10; let currentInboundPage = 1; let inboundPageSize = 10; let currentSmePage = 1; let smePageSize = 10;
+    let smeCardFilter = "";
+    let lineChartInstance = null; let categoryChartInstance = null; let sourceChartInstance = null; let agentChartInstance = null; let ratingDistChartInstance = null; let ratingAgentChartInstance = null; let ppidTimelineChart = null; let ppidJenisChart = null; let ppidAgentOfflineChart = null; let ppidUkerChart = null; let ppidCategoryChart = null; let outboundTimelineChart = null; let outboundEventChart = null; let outboundAgentChart = null; let inboundTimelineChart = null; let inboundTaggingChart = null; let smeDailyChart = null; let smeMonthlyChart = null; let smeCategoryChart = null;
+
+    function switchTab(tabId) {
+      activeTab = tabId; const tabs = ['ticket', 'qa', 'rating', 'ppid', 'outbound', 'inbound', 'sme'];
+      tabs.forEach(t => {
+        const btn = document.getElementById('tab-btn-' + t); const content = document.getElementById('tab-content-' + t);
+        if (t === tabId) { btn.className = "px-5 py-2.5 rounded-xl text-sm font-extrabold transition-all bg-white text-blue-700 shadow-md transform scale-105"; content.classList.remove('hidden'); } 
+        else { btn.className = "px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-500 hover:text-slate-900 hover:bg-white/60"; content.classList.add('hidden'); }
+      });
+      if (tabId === 'ticket') { if (rawDataset.length === 0) fetchData(); else setTimeout(renderCharts, 10); }
+      else if (tabId === 'qa') { if (rawQaDataset.length === 0) fetchQaData(); else setTimeout(applyQaFilters, 10); }
+      else if (tabId === 'rating') { if (rawRatingDataset.length === 0) fetchRatingData(); else { detectRatingDateLimits(); populateRatingFilters(); applyRatingFilters(); if (rawAttendDataset.length === 0) fetchAttendData(); } }
+      else if (tabId === 'ppid') { if (rawPpidDataset.length === 0) fetchPpidData(); else { detectPpidDateLimits(); populatePpidFilters(); applyPpidFilters(); } }
+      else if (tabId === 'outbound') { if (rawOutboundDataset.length === 0) fetchOutboundData(); else { detectOutboundDateLimits(); populateOutboundFilters(); applyOutboundFilters(); } }
+      else if (tabId === 'inbound') { if (rawInboundDataset.length === 0) fetchInboundData(); else { detectInboundDateLimits(); applyInboundFilters(); } }
+      else if (tabId === 'sme') { if (rawSmeDataset.length === 0) fetchSmeData(); else { detectSmeDateLimits(); populateSmeFilters(); applySmeFilters(); } }
+    }
+
+    function switchRatingSubTab(subId) {
+      ratingSubTab = subId;
+      const csatBtn = document.getElementById('sub-rating-csat'); const attendBtn = document.getElementById('sub-rating-attendance');
+      const csatContent = document.getElementById('sub-content-csat'); const attendContent = document.getElementById('sub-content-attendance');
+      if (subId === 'csat') {
+        csatBtn.className = "py-2.5 px-8 rounded-xl font-extrabold text-sm bg-white text-blue-700 shadow-sm transition-all"; attendBtn.className = "py-2.5 px-8 rounded-xl font-extrabold text-sm text-slate-500 hover:text-slate-800 transition-all";
+        csatContent.classList.remove('hidden'); attendContent.classList.add('hidden'); setTimeout(() => { renderRatingCharts(); renderRatingLeaderboards(); }, 10);
+      } else {
+        attendBtn.className = "py-2.5 px-8 rounded-xl font-extrabold text-sm bg-white text-blue-700 shadow-sm transition-all"; csatBtn.className = "py-2.5 px-8 rounded-xl font-extrabold text-sm text-slate-500 hover:text-slate-800 transition-all";
+        attendContent.classList.remove('hidden'); csatContent.classList.add('hidden'); if (rawAttendDataset.length === 0) fetchAttendData(); else applyAttendFilters();
+      }
+    }
+
+    function refreshActiveTab() {
+      showLoading(true);
+      google.script.run.withSuccessHandler(() => {
+        if (activeTab === 'ticket') fetchData(); else if (activeTab === 'qa') fetchQaData(); else if (activeTab === 'rating') { fetchRatingData(); fetchAttendData(); } else if (activeTab === 'ppid') fetchPpidData(); else if (activeTab === 'outbound') fetchOutboundData(); else if (activeTab === 'inbound') fetchInboundData(); else if (activeTab === 'sme') fetchSmeData();
+      }).clearDashboardCache();
+    }
+
+    function toggleDetails(wrapperId, btnId) {
+      const w = document.getElementById(wrapperId); const b = document.getElementById(btnId);
+      if (w.classList.contains('hidden')) { w.classList.remove('hidden'); b.innerHTML = '<i data-lucide="eye-off" class="w-4 h-4"></i> Sembunyikan Rincian'; } 
+      else { w.classList.add('hidden'); b.innerHTML = '<i data-lucide="eye" class="w-4 h-4"></i> Tampilkan Rincian'; }
+      lucide.createIcons();
+    }
+
+    function getSlaBadge(isoDate, statusStr) {
+      if (!statusStr || !statusStr.toLowerCase().includes('eskalasi')) return '<span class="text-slate-400">-</span>';
+      if (!isoDate || isoDate === "N/A") return '<span class="text-slate-400">-</span>';
+      const today = new Date(); today.setHours(0,0,0,0);
+      const d = new Date(isoDate); if (isNaN(d.getTime())) return '<span class="text-slate-400">-</span>';
+      d.setHours(0,0,0,0);
+      const diffDays = Math.floor((today - d) / (1000 * 60 * 60 * 24));
+      
+      if(diffDays < 0) return '<span class="bg-slate-100 text-slate-500 px-3 py-1 rounded-lg font-bold text-[10px] shadow-sm">Invalid</span>';
+      if(diffDays === 0) return '<span class="bg-gradient-to-r from-emerald-400 to-emerald-500 text-white px-3 py-1 rounded-lg font-bold text-[10px] shadow-sm">Hari Ini</span>';
+      if(diffDays <= 2) return '<span class="bg-gradient-to-r from-blue-400 to-blue-500 text-white px-3 py-1 rounded-lg font-bold text-[10px] shadow-sm">' + diffDays + ' Hari</span>';
+      if(diffDays <= 5) return '<span class="bg-gradient-to-r from-amber-400 to-amber-500 text-white px-3 py-1 rounded-lg font-bold text-[10px] shadow-sm">' + diffDays + ' Hari</span>';
+      return '<span class="bg-gradient-to-r from-rose-500 to-rose-600 text-white px-3 py-1 rounded-lg font-bold text-[10px] shadow-sm">> 5 Hari (' + diffDays + 'H)</span>';
+    }
+
+    function getStarsHtml(rating) {
+      let html = '<span class="text-amber-500 ml-1">';
+      for(let i=1; i<=5; i++) {
+        if(i <= rating) html += '★';
+        else html += '☆';
+      }
+      html += '</span>';
+      return html;
+    }
+
+    function getChartConfig(type) {
+      let pad = { top: 25, bottom: 5, left: 5, right: 25 }; let align = 'top', anchor = 'end', color = '#475569'; let showLegend = true;
+      if(type === 'horizontalBar') { pad = { right: 35 }; align = 'right'; showLegend = false; }
+      if(type === 'line') { showLegend = false; }
+      if(type === 'doughnut') { pad = 10; align = 'center'; anchor = 'center'; color = '#ffffff'; }
+      return { 
+        responsive: true, maintainAspectRatio: false, layout: { padding: pad }, 
+        animation: { tension: { duration: 1000, easing: 'linear' } },
+        plugins: { datalabels: { align: align, anchor: anchor, color: color }, legend: { position: 'bottom', display: showLegend, labels: { boxWidth: 12, font: { size: 12, family: "'Plus Jakarta Sans', sans-serif", weight: 'bold' } } } } 
+      };
+    }
+
+    // =========================================================
+    // EXCEL DOWNLOAD MANAGEMENT (CLIENT-SIDE)
+    // =========================================================
+    function downloadExcel(tabType) {
+      let dataToExport = [];
+      let filename = "Laporan_Dashboard_" + tabType + "_" + new Date().toISOString().substring(0,10) + ".xlsx";
+      let wsName = "Data Laporan";
+
+      if (tabType === 'ticket') {
+        dataToExport = filteredDataset.map(r => ({
+          "Tanggal (Date)": r.date, "Ticket Number": r.ticketNum, "Sumber": r.source,
+          "Status": r.status, "Ticket Category/Tagging": r.tagging, "LENNA Tiket Category": r.category, "Nama Agen": r.agent
+        }));
+        wsName = "Non-Voice Data";
+      } else if (tabType === 'qa') {
+        dataToExport = filteredQaDataset.map(r => ({
+          "Nama Agen": r.name, "W1-S1": r.w1_s1, "W1-S2": r.w1_s2, "W1-S3": r.w1_s3,
+          "W2-S1": r.w2_s1, "W2-S2": r.w2_s2, "W2-S3": r.w2_s3, "W3-S1": r.w3_s1,
+          "W3-S2": r.w3_s2, "W3-S3": r.w3_s3, "W4-S1": r.w4_s1, "W4-S2": r.w4_s2,
+          "W4-S3": r.w4_s3, "Average": r.average
+        }));
+        wsName = "QA Scores";
+      } else if (tabType === 'rating') {
+        dataToExport = filteredRatingDataset.map(r => ({
+          "Tanggal (Date)": r.date, "Rating": r.rating, "Nama Agen (Agent)": r.agent,
+          "Group Agent": r.group, "Brand": r.brand, "Business Unit": r.unit
+        }));
+        wsName = "Customer Ratings";
+      } else if (tabType === 'attendance') {
+        dataToExport = filteredAttendDataset.map(r => ({
+          "NIK": r.nik, "Nama Agen Name": r.name, "Persentase Presensi": r.percentage
+        }));
+        wsName = "Agent Attendance";
+      } else if (tabType === 'ppid') {
+        dataToExport = filteredPpidDataset.map(r => ({
+          "Tanggal (Date)": r.date, "Ticket Number": r.ticketNum, "Agent Offline": r.agent,
+          "Jenis Aduan": r.jenis, "Tag/Category": r.tagging, "UKER": r.uker,
+          "Status Pelapor": r.statusPelapor, "Status Aduan": r.statusAduan
+        }));
+        wsName = "PPID Reports";
+      } else if (tabType === 'outbound') {
+        dataToExport = filteredOutboundDataset.map(r => ({
+          "Call Start (Waktu Panggilan)": r.date, "Name (Nama Agent)": r.name, "Call To (Nomor HP)": r.callTo, "Event (Status)": r.event
+        }));
+        wsName = "Outbound Calls";
+      } else if (tabType === 'inbound') {
+        dataToExport = filteredInboundDataset.map(r => ({
+          "Tanggal Aduan": r.date, "Ticket Number": r.ticketNum, "Tagging": r.tagging, "Status": r.status
+        }));
+        wsName = "Inbound Tickets";
+      } else if (tabType === 'sme') {
+        dataToExport = filteredSmeDataset.map(r => ({
+          "Tanggal Aduan": r.date, "Channel": r.channel, "Tagging": r.tagging, "UKER": r.uker,
+          "Status Dokumen": r.statusDokumen, "Status Aduan": r.statusAduan
+        }));
+        wsName = "SME Logs";
+      }
+
+      if(dataToExport.length === 0) {
+        alert("Tidak ada data hasil filter yang bisa diunduh.");
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(dataToExport);
+      XLSX.utils.book_append_sheet(wb, ws, wsName);
+      XLSX.writeFile(wb, filename);
+    }
+
+    function fetchData() { showLoading(true); google.script.run.withSuccessHandler(r => { if(r.success) { rawDataset = r.data; document.getElementById('last-update').innerText = r.timestamp; detectDateRangeLimits(); populateFilters(); applyFilters(); showLoading(false); } else showError(r.message); }).withFailureHandler(e => showError(e.toString())).getDashboardData(); }
+    function fetchQaData() { showLoading(true); google.script.run.withSuccessHandler(r => { if(r.success) { rawQaDataset = r.data; document.getElementById('last-update').innerText = r.timestamp; applyQaFilters(); showLoading(false); } else showError(r.message); }).withFailureHandler(e => showError(e.toString())).getQaScoreData(); }
+    function fetchRatingData() { showLoading(true); google.script.run.withSuccessHandler(r => { if(r.success) { rawRatingDataset = r.data; document.getElementById('last-update').innerText = r.timestamp; detectRatingDateLimits(); populateRatingFilters(); applyRatingFilters(); showLoading(false); if(activeTab === 'rating' && ratingSubTab === 'attendance') fetchAttendData(); } else showError(r.message); }).withFailureHandler(e => showError(e.toString())).getRatingData(); }
+    function fetchAttendData() { google.script.run.withSuccessHandler(r => { if(r.success) { rawAttendDataset = r.data; applyAttendFilters(); } }).withFailureHandler(e => console.error(e.toString())).getAttendanceData(); }
+    function fetchPpidData() { showLoading(true); google.script.run.withSuccessHandler(r => { if(r.success) { rawPpidDataset = r.data; document.getElementById('last-update').innerText = r.timestamp; detectPpidDateLimits(); populatePpidFilters(); applyPpidFilters(); showLoading(false); } else showError(r.message); }).withFailureHandler(e => showError(e.toString())).getPpidData(); }
+    function fetchOutboundData() { showLoading(true); google.script.run.withSuccessHandler(r => { if(r.success) { rawOutboundDataset = r.data; document.getElementById('last-update').innerText = r.timestamp; detectOutboundDateLimits(); populateOutboundFilters(); applyOutboundFilters(); showLoading(false); } else showError(r.message); }).withFailureHandler(e => showError(e.toString())).getOutboundData(); }
+    function fetchInboundData() { showLoading(true); google.script.run.withSuccessHandler(r => { if(r.success) { rawInboundDataset = r.data; document.getElementById('last-update').innerText = r.timestamp; detectInboundDateLimits(); applyInboundFilters(); showLoading(false); } else showError(r.message); }).withFailureHandler(e => showError(e.toString())).getInboundData(); }
+    function fetchSmeData() { showLoading(true); google.script.run.withSuccessHandler(r => { if(r.success) { rawSmeDataset = r.data; document.getElementById('last-update').innerText = r.timestamp; detectSmeDateLimits(); populateSmeFilters(); applySmeFilters(); showLoading(false); } else showError(r.message); }).withFailureHandler(e => showError(e.toString())).getSmeData(); }
+
+    function detectDateRangeLimits() { const validDates = rawDataset.map(row => row.isoDate).filter(d => d).sort(); if (validDates.length > 0) { minDateVal = validDates[0]; maxDateVal = validDates[validDates.length - 1]; document.getElementById('filter-start-date').value = minDateVal; document.getElementById('filter-end-date').value = maxDateVal; } }
+    function detectRatingDateLimits() { const validDates = rawRatingDataset.map(row => row.isoDate).filter(d => d).sort(); if (validDates.length > 0) { minRatingDateVal = validDates[0]; maxRatingDateVal = validDates[validDates.length - 1]; document.getElementById('rating-filter-start').value = minRatingDateVal; document.getElementById('rating-filter-end').value = maxRatingDateVal; } }
+    function detectPpidDateLimits() { const validDates = rawPpidDataset.map(row => row.isoDate).filter(d => d).sort(); if (validDates.length > 0) { minPpidDateVal = validDates[0]; maxPpidDateVal = validDates[validDates.length - 1]; document.getElementById('ppid-filter-start').value = minPpidDateVal; document.getElementById('ppid-filter-end').value = maxPpidDateVal; } }
+    function detectOutboundDateLimits() { const validDates = rawOutboundDataset.map(row => row.isoDate).filter(d => d).sort(); if (validDates.length > 0) { minOutboundDateVal = validDates[0]; maxOutboundDateVal = validDates[validDates.length - 1]; document.getElementById('outbound-filter-start').value = minOutboundDateVal; document.getElementById('outbound-filter-end').value = maxOutboundDateVal; } }
+    function detectInboundDateLimits() { const validDates = rawInboundDataset.map(row => row.isoDate).filter(d => d).sort(); if (validDates.length > 0) { minInboundDateVal = validDates[0]; maxInboundDateVal = validDates[validDates.length - 1]; document.getElementById('inbound-filter-start').value = minInboundDateVal; document.getElementById('inbound-filter-end').value = maxInboundDateVal; } }
+    function detectSmeDateLimits() { const validDates = rawSmeDataset.map(row => row.isoDate).filter(d => d).sort(); if (validDates.length > 0) { minSmeDateVal = validDates[0]; maxSmeDateVal = validDates[validDates.length - 1]; document.getElementById('sme-filter-start').value = minSmeDateVal; document.getElementById('sme-filter-end').value = maxSmeDateVal; } }
+
+    function populateFilters() {
+      const sources = new Set(); const statuses = new Set(); const agents = new Set();
+      rawDataset.forEach(row => { if (row.source && row.source !== "N/A") sources.add(row.source); if (row.status && row.status !== "N/A") statuses.add(row.status); if (row.agent && row.agent !== "N/A") agents.add(row.agent); });
+      buildDropdown('filter-source', Array.from(sources).sort()); buildDropdown('filter-status', Array.from(statuses).sort()); buildDropdown('filter-agent', Array.from(agents).sort());
+    }
+    function populateRatingFilters() { const agents = new Set(); rawRatingDataset.forEach(row => { if (row.agent && row.agent !== "N/A") agents.add(row.agent); }); buildDropdown('rating-filter-agent', Array.from(agents).sort()); }
+    function populatePpidFilters() {
+      const agents = new Set(); const jenis = new Set(); const uker = new Set(); const status = new Set();
+      rawPpidDataset.forEach(row => { if (row.agent && row.agent !== "N/A") agents.add(row.agent); if (row.jenis && row.jenis !== "N/A") jenis.add(row.jenis); if (row.uker && row.uker !== "N/A") uker.add(row.uker); if (row.statusAduan && row.statusAduan !== "N/A") status.add(row.statusAduan); });
+      buildDropdown('ppid-filter-agent', Array.from(agents).sort()); buildDropdown('ppid-filter-jenis', Array.from(jenis).sort()); buildDropdown('ppid-filter-uker', Array.from(uker).sort()); buildDropdown('ppid-filter-status', Array.from(status).sort());
+    }
+    function populateOutboundFilters() { const agents = new Set(); rawOutboundDataset.forEach(row => { if (row.name && row.name !== "N/A") agents.add(row.name); }); buildDropdown('outbound-filter-agent', Array.from(agents).sort()); }
+    function populateSmeFilters() {
+      const months = new Set(); const tags = new Set();
+      rawSmeDataset.forEach(row => { if (row.isoDate) months.add(row.isoDate.substring(0, 7)); if (row.tagging && row.tagging !== "N/A") tags.add(row.tagging); });
+      buildDropdown('sme-filter-month', Array.from(months).sort().reverse()); buildDropdown('sme-filter-tagging', Array.from(tags).sort());
+    }
+    function buildDropdown(id, list) {
+      const select = document.getElementById(id); const val = select.value; select.innerHTML = select.options[0].outerHTML;
+      list.forEach(item => { const o = document.createElement('option'); o.value = item; o.textContent = item; select.appendChild(o); });
+      if (list.includes(val)) select.value = val;
+    }
+
+    // =========================================================
+    // TICKETS RENDERING
+    // =========================================================
+    function resetFilters() { document.getElementById('filter-source').value = ""; document.getElementById('filter-status').value = ""; document.getElementById('filter-agent').value = ""; document.getElementById('search-input').value = ""; detectDateRangeLimits(); applyFilters(); }
+    function applyFilters() {
+      const start = document.getElementById('filter-start-date').value; const end = document.getElementById('filter-end-date').value; const source = document.getElementById('filter-source').value; const status = document.getElementById('filter-status').value; const agent = document.getElementById('filter-agent').value; const q = document.getElementById('search-input').value.toLowerCase().trim();
+      filteredDataset = rawDataset.filter(row => {
+        let dateMatch = !row.isoDate || ((!start || row.isoDate >= start) && (!end || row.isoDate <= end));
+        let sourceMatch = !source || row.source === source; let statusMatch = !status || row.status === status || row.statusAwal === status; let agentMatch = !agent || row.agent === agent; let searchMatch = !q || (row.ticketNum && row.ticketNum.toLowerCase().includes(q)) || (row.agent && row.agent.toLowerCase().includes(q));
+        return dateMatch && sourceMatch && statusMatch && agentMatch && searchMatch;
+      });
+      updateKPIs(); renderCharts(); renderTable(); renderPagination();
+    }
+    function updateKPIs() {
+      const total = filteredDataset.length; document.getElementById('kpi-total').innerText = total;
+      const solved = filteredDataset.filter(r => r.status.toLowerCase() === 'solved').length; document.getElementById('kpi-solved-rate').innerText = total > 0 ? Math.round((solved/total)*100) + '%' : '0%';
+      const progress = filteredDataset.filter(r => r.statusAwal.toLowerCase().includes('progress') || r.status.toLowerCase().includes('progress')).length; document.getElementById('kpi-on-progress').innerText = progress;
+      const escalated = filteredDataset.filter(r => r.status.toLowerCase().includes('eskalasi')).length; document.getElementById('kpi-escalated').innerText = escalated;
+      const agents = new Set(filteredDataset.map(r => r.agent).filter(a => a && a !== "N/A")); document.getElementById('kpi-agents').innerText = agents.size;
+    }
+    function renderCharts() {
+      const daily = {}; filteredDataset.forEach(row => { if (row.isoDate && row.isoDate !== "N/A") daily[row.isoDate] = (daily[row.isoDate] || 0) + 1; });
+      const sortedDates = Object.keys(daily).sort((a,b)=>a.localeCompare(b));
+      if (lineChartInstance) lineChartInstance.destroy();
+      lineChartInstance = new Chart(document.getElementById('chart-timeline'), { type: 'line', data: { labels: sortedDates, datasets: [{ label: 'Tiket', data: sortedDates.map(d => daily[d]), borderColor: '#2563eb', backgroundColor: 'rgba(37, 99, 235, 0.1)', borderWidth: 3, tension: 0.4, fill: true }] }, options: getChartConfig('line') });
+
+      const catMap = {}; filteredDataset.forEach(row => { const cat = row.tagging || 'Unassigned'; if (cat !== 'N/A') catMap[cat] = (catMap[cat] || 0) + 1; });
+      const top5Cat = Object.entries(catMap).sort((a,b)=>b[1]-a[1]).slice(0, 5);
+      if (categoryChartInstance) categoryChartInstance.destroy();
+      categoryChartInstance = new Chart(document.getElementById('chart-category'), { type: 'doughnut', data: { labels: top5Cat.map(i=>i[0]), datasets: [{ data: top5Cat.map(i=>i[1]), backgroundColor: ['#2563eb', '#10b981', '#f59e0b', '#7c3aed', '#ec4899'], borderWidth: 0, hoverOffset: 10 }] }, options: getChartConfig('doughnut') });
+
+      const srcMap = {}; filteredDataset.forEach(row => { const src = row.source || 'Unknown'; if (src !== 'N/A') srcMap[src] = (srcMap[src] || 0) + 1; });
+      if (sourceChartInstance) sourceChartInstance.destroy();
+      sourceChartInstance = new Chart(document.getElementById('chart-source'), { type: 'doughnut', data: { labels: Object.keys(srcMap), datasets: [{ data: Object.values(srcMap), backgroundColor: ['#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#8b5cf6'], borderWidth: 0, hoverOffset: 10 }] }, options: getChartConfig('doughnut') });
+
+      const agentMap = {}; filteredDataset.forEach(row => { if (row.agent && row.agent !== "N/A") agentMap[row.agent] = (agentMap[row.agent] || 0) + 1; });
+      const top10 = Object.entries(agentMap).sort((a,b)=>b[1]-a[1]).slice(0, 10);
+      if (agentChartInstance) agentChartInstance.destroy();
+      agentChartInstance = new Chart(document.getElementById('chart-agent'), { type: 'bar', data: { labels: top10.map(i=>i[0]), datasets: [{ data: top10.map(i=>i[1]), backgroundColor: '#6366f1', borderRadius: 4 }] }, options: { ...getChartConfig('horizontalBar'), indexAxis: 'y' } });
+    }
+    function renderTable() {
+      const tbody = document.getElementById('table-body'); tbody.innerHTML = '';
+      const total = filteredDataset.length; const start = (currentPage - 1) * pageSize; const paged = filteredDataset.slice(start, start + pageSize);
+      document.getElementById('table-row-count').innerText = total > 0 ? "Menampilkan " + (start + 1) + " - " + Math.min(start + pageSize, total) + " dari " + total + " data" : "0 data";
+
+      paged.forEach(row => {
+        let stVal = row.status; let clr = "bg-slate-100 text-slate-700";
+        if (row.statusAwal.toLowerCase().includes('progress')) { stVal = "On Progress"; clr = "bg-blue-100 text-blue-800 border border-blue-200 shadow-sm"; }
+        else if (row.status.toLowerCase() === 'solved') { clr = "bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-sm"; }
+        else if (row.status.toLowerCase().includes('eskalasi')) { clr = "bg-amber-100 text-amber-800 border border-amber-200 shadow-sm"; }
+
+        tbody.innerHTML += '<tr class="hover:bg-blue-50/50 hover:shadow-md transition-all duration-200 group">' +
+          '<td class="px-8 py-5 whitespace-nowrap">' + row.date + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-500 font-mono">' + row.ticketNum + '</td>' +
+          '<td class="px-8 py-5 whitespace-nowrap text-xs"><span class="bg-blue-50 text-blue-700 border border-blue-200 shadow-sm px-3 py-1.5 rounded-lg font-extrabold uppercase tracking-wider">' + row.source + '</span></td>' +
+          '<td class="px-8 py-5 whitespace-nowrap text-xs"><span class="px-4 py-1.5 rounded-full font-extrabold uppercase tracking-wider ' + clr + '">' + stVal + '</span></td>' +
+          '<td class="px-8 py-5 max-w-xs truncate font-bold" title="' + row.tagging + '">' + row.tagging + '</td><td class="px-8 py-5 max-w-xs truncate text-slate-500" title="' + row.category + '">' + row.category + '</td>' +
+          '<td class="px-8 py-5 whitespace-nowrap text-slate-900 font-extrabold">' + row.agent + '</td><td class="px-8 py-5 whitespace-nowrap">' + getSlaBadge(row.isoDate, row.status) + '</td>' +
+        '</tr>';
+      });
+      lucide.createIcons();
+    }
+    function renderPagination() {
+      const btnGroup = document.getElementById('pagination-buttons'); btnGroup.innerHTML = ''; const totalPages = Math.ceil(filteredDataset.length / pageSize); if (totalPages <= 1) return;
+      const pBtn = document.createElement('button'); pBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; pBtn.disabled = currentPage === 1; pBtn.onclick = () => { if (currentPage > 1) { currentPage--; renderTable(); renderPagination(); } }; pBtn.innerHTML = '<i data-lucide="chevron-left" class="w-5 h-5"></i>'; btnGroup.appendChild(pBtn);
+      for (let i = 1; i <= totalPages; i++) {
+        if(totalPages > 7 && i>2 && i<totalPages-1 && Math.abs(i-currentPage)>1) { if(i===3||i===totalPages-2) { const el = document.createElement('span'); el.className="px-2 font-bold text-slate-400"; el.innerText="..."; btnGroup.appendChild(el); } continue; }
+        const b = document.createElement('button'); b.className = i === currentPage ? "px-4 py-2 rounded-xl border border-blue-600 bg-blue-600 text-white text-sm font-extrabold shadow-md transform scale-110" : "px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 transition-colors shadow-sm"; b.innerText = i; b.onclick = () => { currentPage = i; renderTable(); renderPagination(); }; btnGroup.appendChild(b);
+      }
+      const nBtn = document.createElement('button'); nBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; nBtn.disabled = currentPage === totalPages; nBtn.onclick = () => { if (currentPage < totalPages) { currentPage++; renderTable(); renderPagination(); } }; nBtn.innerHTML = '<i data-lucide="chevron-right" class="w-5 h-5"></i>'; btnGroup.appendChild(nBtn);
+      lucide.createIcons();
+    }
+    function onSearchChange() { currentPage = 1; applyFilters(); } function changePageSize() { pageSize = parseInt(document.getElementById('page-size-select').value, 10); currentPage = 1; renderTable(); renderPagination(); }
+
+    // =========================================================
+    // QA SCORE RENDERING
+    // =========================================================
+    function onQaSearchChange() { currentQaPage = 1; applyQaFilters(); } function changeQaPageSize() { qaPageSize = parseInt(document.getElementById('qa-page-size-select').value, 10); currentQaPage = 1; renderQaTable(); renderQaPagination(); }
+    function applyQaFilters() { const q = document.getElementById('qa-search-input').value.toLowerCase().trim(); filteredQaDataset = rawQaDataset.filter(r => !q || (r.name && r.name.toLowerCase().includes(q))); updateQaKPIs(); renderQaTable(); renderQaPagination(); }
+    function updateQaKPIs() {
+      const total = filteredQaDataset.length; document.getElementById('kpi-qa-count').innerText = total; if (total === 0) return;
+      let sum = 0; let c = 0; let mx = -1; let mn = 999; let mxNm = ""; let mnNm = "";
+      filteredQaDataset.forEach(row => { let v = parseFloat(row.average.replace("%","").trim()); if (!isNaN(v)) { sum += v; c++; if (v > mx) { mx = v; mxNm = row.name; } if (v < mn) { mn = v; mnNm = row.name; } } });
+      document.getElementById('kpi-qa-avg').innerText = c > 0 ? (sum/c).toFixed(2) + '%' : '0.00%'; document.getElementById('kpi-qa-max').innerText = mx !== -1 ? mx.toFixed(2) + '%' : '0.00%'; document.getElementById('kpi-qa-max-name').innerText = mxNm || "N/A"; document.getElementById('kpi-qa-min').innerText = mn !== 999 ? mn.toFixed(2) + '%' : '0.00%'; document.getElementById('kpi-qa-min-name').innerText = mnNm || "N/A";
+    }
+    function getCellFormatting(val) { if (!val || val === "-") return "text-slate-400"; let v = parseFloat(val.replace("%","").trim()); if (isNaN(v)) return "text-slate-600"; if (v >= 90) return "text-emerald-600 font-extrabold"; if (v >= 70) return "text-amber-500 font-bold"; return "text-rose-600 font-bold"; }
+    function renderQaTable() {
+      const tbody = document.getElementById('qa-table-body'); tbody.innerHTML = ''; const total = filteredQaDataset.length; const start = (currentQaPage - 1) * qaPageSize; const paged = filteredQaDataset.slice(start, start + qaPageSize);
+      document.getElementById('qa-table-row-count').innerText = total > 0 ? "Menampilkan " + (start + 1) + " - " + Math.min(start + qaPageSize, total) + " dari " + total + " data" : "0 data";
+      paged.forEach(row => {
+        tbody.innerHTML += '<tr class="hover:bg-blue-50/50 transition-colors text-center group">' +
+          '<td class="px-6 py-5 text-left font-extrabold text-slate-800 border-r border-slate-100 group-hover:text-blue-700">' + row.name + '</td><td class="px-3 py-5 border-r border-slate-100 ' + getCellFormatting(row.w1_s1) + '">' + (row.w1_s1 || '-') + '</td><td class="px-3 py-5 border-r border-slate-100 ' + getCellFormatting(row.w1_s2) + '">' + (row.w1_s2 || '-') + '</td><td class="px-3 py-5 border-r border-slate-200 ' + getCellFormatting(row.w1_s3) + '">' + (row.w1_s3 || '-') + '</td><td class="px-3 py-5 border-r border-slate-100 ' + getCellFormatting(row.w2_s1) + '">' + (row.w2_s1 || '-') + '</td><td class="px-3 py-5 border-r border-slate-100 ' + getCellFormatting(row.w2_s2) + '">' + (row.w2_s2 || '-') + '</td><td class="px-3 py-5 border-r border-slate-200 ' + getCellFormatting(row.w2_s3) + '">' + (row.w2_s3 || '-') + '</td><td class="px-3 py-5 border-r border-slate-100 ' + getCellFormatting(row.w3_s1) + '">' + (row.w3_s1 || '-') + '</td><td class="px-3 py-5 border-r border-slate-100 ' + getCellFormatting(row.w3_s2) + '">' + (row.w3_s2 || '-') + '</td><td class="px-3 py-5 border-r border-slate-200 ' + getCellFormatting(row.w3_s3) + '">' + (row.w3_s3 || '-') + '</td><td class="px-3 py-5 border-r border-slate-100 ' + getCellFormatting(row.w4_s1) + '">' + (row.w4_s1 || '-') + '</td><td class="px-3 py-5 border-r border-slate-100 ' + getCellFormatting(row.w4_s2) + '">' + (row.w4_s2 || '-') + '</td><td class="px-3 py-5 border-r border-slate-200 ' + getCellFormatting(row.w4_s3) + '">' + (row.w4_s3 || '-') + '</td><td class="px-6 py-5 text-base font-black ' + getCellFormatting(row.average) + '">' + (row.average || '-') + '</td>' +
+        '</tr>';
+      });
+    }
+    function renderQaPagination() {
+      const btnGroup = document.getElementById('qa-pagination-buttons'); btnGroup.innerHTML = ''; const totalPages = Math.ceil(filteredQaDataset.length / qaPageSize); if (totalPages <= 1) return;
+      const pBtn = document.createElement('button'); pBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; pBtn.disabled = currentQaPage === 1; pBtn.onclick = () => { if (currentQaPage > 1) { currentQaPage--; renderQaTable(); renderQaPagination(); } }; pBtn.innerHTML = '<i data-lucide="chevron-left" class="w-5 h-5"></i>'; btnGroup.appendChild(pBtn);
+      for (let i = 1; i <= totalPages; i++) {
+        if(totalPages > 7 && i>2 && i<totalPages-1 && Math.abs(i-currentQaPage)>1) { if(i===3||i===totalPages-2) { const el = document.createElement('span'); el.className="px-2 font-bold text-slate-400"; el.innerText="..."; btnGroup.appendChild(el); } continue; }
+        const b = document.createElement('button'); b.className = i === currentQaPage ? "px-4 py-2 rounded-xl border border-blue-600 bg-blue-600 text-white text-sm font-extrabold shadow-md transform scale-110" : "px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 transition-colors shadow-sm"; b.innerText = i; b.onclick = () => { currentQaPage = i; renderQaTable(); renderQaPagination(); }; btnGroup.appendChild(b);
+      }
+      const nBtn = document.createElement('button'); nBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; nBtn.disabled = currentQaPage === totalPages; nBtn.onclick = () => { if (currentQaPage < totalPages) { currentQaPage++; renderQaTable(); renderQaPagination(); } }; nBtn.innerHTML = '<i data-lucide="chevron-right" class="w-5 h-5"></i>'; btnGroup.appendChild(nBtn);
+      lucide.createIcons();
+    }
+
+    // =========================================================
+    // RATING & ABSENSI RENDERING
+    // =========================================================
+    function resetRatingFilters() { document.getElementById('rating-filter-agent').value = ""; document.getElementById('rating-search-input').value = ""; detectRatingDateLimits(); applyRatingFilters(); }
+    function applyRatingFilters() {
+      const start = document.getElementById('rating-filter-start').value; const end = document.getElementById('rating-filter-end').value; const agent = document.getElementById('rating-filter-agent').value; const q = document.getElementById('rating-search-input').value.toLowerCase().trim();
+      filteredRatingDataset = rawRatingDataset.filter(row => {
+        let dateMatch = !row.isoDate || ((!start || row.isoDate >= start) && (!end || row.isoDate <= end)); let agentMatch = !agent || row.agent === agent; let sMatch = !q || (row.agent && row.agent.toLowerCase().includes(q)) || (row.brand && row.brand.toLowerCase().includes(q)); return dateMatch && agentMatch && sMatch;
+      });
+      updateRatingKPIs(); renderRatingCharts(); renderRatingLeaderboards(); renderRatingTable(); renderRatingPagination();
+    }
+    function updateRatingKPIs() {
+      const total = filteredRatingDataset.length; document.getElementById('kpi-rating-total').innerText = total;
+      if (total === 0) { document.getElementById('kpi-rating-avg').innerText = "0.00 / 5"; document.getElementById('kpi-rating-perfect').innerText = "0"; document.getElementById('kpi-rating-perfect-pct').innerText = "0% dari total"; document.getElementById('kpi-rating-bad').innerText = "0"; return; }
+      let sum = 0; let perfect = 0; let bad = 0; filteredRatingDataset.forEach(row => { sum += row.rating; if (row.rating === 5) perfect++; if (row.rating <= 3) bad++; });
+      const avg = sum / total; document.getElementById('kpi-rating-avg').innerText = avg.toFixed(2) + " / 5"; document.getElementById('kpi-rating-perfect').innerText = perfect; document.getElementById('kpi-rating-perfect-pct').innerText = Math.round((perfect/total)*100) + '% dari total'; document.getElementById('kpi-rating-bad').innerText = bad;
+      const stars = document.getElementById('kpi-rating-stars'); stars.innerHTML = ''; const f = Math.floor(avg); for (let i = 1; i <= 5; i++) { const star = document.createElement('i'); star.className = i <= f ? "w-5 h-5 fill-amber-400 text-amber-400 drop-shadow-md" : "w-5 h-5 text-slate-300"; star.setAttribute('data-lucide', 'star'); stars.appendChild(star); } lucide.createIcons();
+    }
+    function renderRatingLeaderboards() {
+      const bContainer = document.getElementById('leaderboard-best-container'); const dContainer = document.getElementById('leaderboard-bottom-container'); bContainer.innerHTML = ''; dContainer.innerHTML = '';
+      const stats = {}; filteredRatingDataset.forEach(row => { if (row.agent && row.agent !== "N/A") { if (!stats[row.agent]) stats[row.agent] = { sum: 0, count: 0 }; stats[row.agent].sum += row.rating; stats[row.agent].count++; } });
+      const list = Object.entries(stats).map(([name, data]) => ({ name, avg: data.sum / data.count, count: data.count }));
+      if (list.length === 0) { const empty = '<div class="text-center py-6 text-slate-400 font-bold">Belum ada data</div>'; bContainer.innerHTML = empty; dContainer.innerHTML = empty; return; }
+      const best = [...list].sort((a,b)=>b.avg - a.avg || b.count - a.count).slice(0, 3); const bottom = [...list].sort((a,b)=>a.avg - b.avg || b.count - a.count).slice(0, 3);
+      best.forEach((item, index) => {
+        bContainer.innerHTML += '<div class="flex items-center justify-between p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200 hover:shadow-lg hover:-translate-y-1 transition-all cursor-pointer"><div class="flex items-center space-x-4"><span class="w-10 h-10 flex items-center justify-center rounded-full text-base font-black bg-gradient-to-br from-amber-300 to-amber-500 text-white shadow-md">' + (index+1) + '</span><div><span class="font-extrabold text-slate-800 text-sm block">' + item.name + '</span><span class="text-xs font-bold text-slate-500 block mt-0.5">' + item.count + ' ulasan pelanggan</span></div></div><span class="text-base font-black text-emerald-600 bg-white px-4 py-2 rounded-xl border border-emerald-200 shadow-sm">' + item.avg.toFixed(2) + ' ★</span></div>';
+      });
+      bottom.forEach((item, index) => {
+        dContainer.innerHTML += '<div class="flex items-center justify-between p-4 bg-rose-50/80 rounded-2xl border border-rose-200 hover:shadow-lg hover:-translate-y-1 transition-all cursor-pointer"><div class="flex items-center space-x-4"><span class="w-10 h-10 flex items-center justify-center rounded-full text-base font-black bg-gradient-to-br from-rose-400 to-rose-600 text-white shadow-md">' + (index+1) + '</span><div><span class="font-extrabold text-slate-800 text-sm block">' + item.name + '</span><span class="text-xs font-bold text-slate-500 block mt-0.5">' + item.count + ' ulasan pelanggan</span></div></div><span class="text-base font-black text-rose-600 bg-white px-4 py-2 rounded-xl border border-rose-200 shadow-sm">' + item.avg.toFixed(2) + ' ★</span></div>';
+      });
+    }
+    function renderRatingCharts() {
+      const d = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }; filteredRatingDataset.forEach(row => { if (row.rating >= 1 && row.rating <= 5) d[row.rating]++; });
+      if (ratingDistChartInstance) ratingDistChartInstance.destroy(); ratingDistChartInstance = new Chart(document.getElementById('chart-rating-distribution'), { type: 'doughnut', data: { labels: ['Bintang 5', 'Bintang 4', 'Bintang 3', 'Bintang 2', 'Bintang 1'], datasets: [{ data: [d[5], d[4], d[3], d[2], d[1]], backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#f97316', '#ef4444'], borderWidth:0, hoverOffset:10 }] }, options: getChartConfig('doughnut') });
+      const agents = {}; filteredRatingDataset.forEach(row => { if (row.agent && row.agent !== "N/A") { if (!agents[row.agent]) agents[row.agent] = { sum: 0, count: 0 }; agents[row.agent].sum += row.rating; agents[row.agent].count++; } });
+      const topAvg = Object.entries(agents).map(([n, data]) => ({ n, avg: data.sum / data.count })).sort((a,b)=>b.avg-a.avg).slice(0, 10);
+      if (ratingAgentChartInstance) ratingAgentChartInstance.destroy(); ratingAgentChartInstance = new Chart(document.getElementById('chart-rating-agent'), { type: 'bar', data: { labels: topAvg.map(i=>i.n), datasets: [{ data: topAvg.map(i=>i.avg), backgroundColor: '#fbbf24', borderRadius:4 }] }, options: { ...getChartConfig('horizontalBar'), indexAxis: 'y', scales: { x: { max: 5 } } } });
+    }
+    function renderRatingTable() {
+      const tbody = document.getElementById('rating-table-body'); tbody.innerHTML = ''; const total = filteredRatingDataset.length; const start = (currentRatingPage - 1) * ratingPageSize; const paged = filteredRatingDataset.slice(start, start + ratingPageSize);
+      document.getElementById('rating-table-row-count').innerText = total > 0 ? "Menampilkan " + (start + 1) + " - " + Math.min(start + ratingPageSize, total) + " dari " + total + " data" : "0 data";
+      paged.forEach(row => {
+        let cls = "bg-slate-100 text-slate-700 shadow-sm border border-slate-200"; if (row.rating === 5) cls = "bg-emerald-100 text-emerald-800 font-extrabold shadow-sm border border-emerald-200"; else if (row.rating <= 3) cls = "bg-rose-100 text-rose-800 font-extrabold shadow-sm border border-rose-200";
+        tbody.innerHTML += '<tr class="hover:bg-blue-50/50 hover:shadow-md transition-all duration-200 group"><td class="px-8 py-5 whitespace-nowrap">' + row.date + '</td><td class="px-8 py-5 whitespace-nowrap text-center"><div class="inline-block px-4 py-1.5 rounded-full ' + cls + '">' + row.rating + ' ' + getStarsHtml(row.rating) + '</div></td><td class="px-8 py-5 whitespace-nowrap text-slate-900 font-extrabold">' + row.agent + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-500 font-semibold">' + row.group + '</td><td class="px-8 py-5 whitespace-nowrap font-bold text-slate-700">' + row.brand + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-500 font-semibold">' + row.unit + '</td></tr>';
+      });
+    }
+    function renderRatingPagination() {
+      const btnGroup = document.getElementById('rating-pagination-buttons'); btnGroup.innerHTML = ''; const totalPages = Math.ceil(filteredRatingDataset.length / ratingPageSize); if (totalPages <= 1) return;
+      const pBtn = document.createElement('button'); pBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; pBtn.disabled = currentRatingPage === 1; pBtn.onclick = () => { if (currentRatingPage > 1) { currentRatingPage--; renderRatingTable(); renderRatingPagination(); } }; pBtn.innerHTML = '<i data-lucide="chevron-left" class="w-5 h-5"></i>'; btnGroup.appendChild(pBtn);
+      for (let i = 1; i <= totalPages; i++) {
+        if(totalPages > 7 && i>2 && i<totalPages-1 && Math.abs(i-currentRatingPage)>1) { if(i===3||i===totalPages-2) { const el = document.createElement('span'); el.className="px-2 font-bold text-slate-400"; el.innerText="..."; btnGroup.appendChild(el); } continue; }
+        const b = document.createElement('button'); b.className = i === currentRatingPage ? "px-4 py-2 rounded-xl border border-blue-600 bg-blue-600 text-white text-sm font-extrabold shadow-md transform scale-110" : "px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 transition-colors shadow-sm"; b.innerText = i; b.onclick = () => { currentRatingPage = i; renderRatingTable(); renderRatingPagination(); }; btnGroup.appendChild(b);
+      }
+      const nBtn = document.createElement('button'); nBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; nBtn.disabled = currentRatingPage === totalPages; nBtn.onclick = () => { if (currentRatingPage < totalPages) { currentRatingPage++; renderRatingTable(); renderRatingPagination(); } }; nBtn.innerHTML = '<i data-lucide="chevron-right" class="w-5 h-5"></i>'; btnGroup.appendChild(nBtn);
+      lucide.createIcons();
+    }
+    function onRatingSearchChange() { currentRatingPage = 1; applyRatingFilters(); } function changeRatingPageSize() { ratingPageSize = parseInt(document.getElementById('rating-page-size-select').value, 10); currentRatingPage = 1; renderRatingTable(); renderRatingPagination(); }
+
+    function onAttendSearchChange() { applyAttendFilters(); }
+    function applyAttendFilters() { const q = document.getElementById('attend-search-input').value.toLowerCase().trim(); filteredAttendDataset = rawAttendDataset.filter(row => !q || row.nik.toLowerCase().includes(q) || row.name.toLowerCase().includes(q)); updateAttendKPIs(); renderAttendTable(); }
+    function updateAttendKPIs() {
+      const total = filteredAttendDataset.length; document.getElementById('attend-table-row-count').innerText = "Menampilkan " + total + " agen";
+      if (total === 0) { document.getElementById('kpi-attend-avg').innerText = "0.00%"; document.getElementById('kpi-attend-perfect').innerText = "0"; document.getElementById('kpi-attend-low').innerText = "0"; return; }
+      let sum = 0; let perfect = 0; let low = 0; filteredAttendDataset.forEach(row => { let v = parseFloat(row.percentage.replace("%", "").trim()); if (!isNaN(v)) { sum += v; if (v === 100.0) perfect++; if (v < 90.0) low++; } });
+      document.getElementById('kpi-attend-avg').innerText = (sum / total).toFixed(2) + "%"; document.getElementById('kpi-attend-perfect').innerText = perfect; document.getElementById('kpi-attend-low').innerText = low;
+    }
+    function renderAttendTable() {
+      const tbody = document.getElementById('attend-table-body'); tbody.innerHTML = ''; if (filteredAttendDataset.length === 0) { tbody.innerHTML = '<tr><td colspan="4" class="px-8 py-12 text-center font-bold text-slate-400">Tidak ada data absensi</td></tr>'; return; }
+      filteredAttendDataset.forEach(row => {
+        let v = parseFloat(row.percentage.replace("%", "").trim()); let badgeColor = "bg-slate-100 text-slate-700 border-slate-200"; let progressColor = "bg-gradient-to-r from-blue-500 to-indigo-500";
+        if (v === 100.0) { badgeColor = "bg-emerald-100 text-emerald-800 font-extrabold border-emerald-300 shadow-sm"; progressColor = "bg-gradient-to-r from-emerald-400 to-emerald-600"; } else if (v < 90.0) { badgeColor = "bg-rose-100 text-rose-800 font-extrabold border-rose-300 shadow-sm"; progressColor = "bg-gradient-to-r from-rose-500 to-red-600"; }
+        tbody.innerHTML += '<tr class="hover:bg-blue-50/50 hover:shadow-md transition-all duration-200 group"><td class="px-8 py-5 whitespace-nowrap text-slate-500 font-mono">' + row.nik + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-900 font-extrabold">' + row.name + '</td><td class="px-8 py-5 whitespace-nowrap text-center"><span class="px-4 py-1.5 rounded-full text-xs border ' + badgeColor + '">' + row.percentage + '</span></td><td class="px-8 py-5 whitespace-nowrap w-72"><div class="flex items-center space-x-3"><div class="w-full bg-slate-200 h-3 rounded-full overflow-hidden shadow-inner"><div class="' + progressColor + ' h-3 rounded-full shadow-md" style="width: ' + v + '%"></div></div></div></td></tr>';
+      });
+    }
+
+    // =========================================================
+    // PPID RENDERING
+    // =========================================================
+    function resetPpidFilters() { document.getElementById('ppid-filter-agent').value = ""; document.getElementById('ppid-filter-jenis').value = ""; document.getElementById('ppid-filter-uker').value = ""; document.getElementById('ppid-filter-status').value = ""; document.getElementById('ppid-search-input').value = ""; detectPpidDateLimits(); applyPpidFilters(); }
+    function applyPpidFilters() {
+      const start = document.getElementById('ppid-filter-start').value; const end = document.getElementById('ppid-filter-end').value; const agent = document.getElementById('ppid-filter-agent').value; const jenis = document.getElementById('ppid-filter-jenis').value; const uker = document.getElementById('ppid-filter-uker').value; const status = document.getElementById('ppid-filter-status').value; const q = document.getElementById('ppid-search-input').value.toLowerCase().trim();
+      filteredPpidDataset = rawPpidDataset.filter(row => {
+        let dateMatch = !row.isoDate || ((!start || row.isoDate >= start) && (!end || row.isoDate <= end)); let agentMatch = !agent || row.agent === agent; let jenisMatch = !jenis || row.jenis === jenis; let ukerMatch = !uker || row.uker === uker; let statusMatch = !status || row.statusAduan === status; let searchMatch = !q || (row.ticketNum && row.ticketNum.toLowerCase().includes(q)) || (row.agent && row.agent.toLowerCase().includes(q)); return dateMatch && agentMatch && jenisMatch && ukerMatch && statusMatch && searchMatch;
+      });
+      updatePpidKPIs(); renderPpidCharts(); renderPpidTable(); renderPpidPagination();
+    }
+    function updatePpidKPIs() {
+      const total = filteredPpidDataset.length; document.getElementById('kpi-ppid-total').innerText = total;
+      if (total === 0) { document.getElementById('kpi-ppid-solved').innerText = "0%"; document.getElementById('kpi-ppid-progress').innerText = "0"; document.getElementById('kpi-ppid-informasi').innerText = "0"; document.getElementById('kpi-ppid-pengaduan').innerText = "0"; document.getElementById('kpi-ppid-agents').innerText = "0"; return; }
+      const solved = filteredPpidDataset.filter(r => r.statusAduan.toLowerCase() === 'solved').length; document.getElementById('kpi-ppid-solved').innerText = Math.round((solved / total) * 100) + "%";
+      const progress = filteredPpidDataset.filter(r => r.statusAduan.toLowerCase().includes('progress')).length; document.getElementById('kpi-ppid-progress').innerText = progress;
+      const info = filteredPpidDataset.filter(r => r.jenis.toLowerCase().includes('informasi')).length; document.getElementById('kpi-ppid-informasi').innerText = info;
+      const pengaduan = filteredPpidDataset.filter(r => r.jenis.toLowerCase().includes('pengaduan')).length; document.getElementById('kpi-ppid-pengaduan').innerText = pengaduan;
+      const uniqueAgents = new Set(filteredPpidDataset.map(r => r.agent).filter(a => a !== "N/A")); document.getElementById('kpi-ppid-agents').innerText = uniqueAgents.size;
+    }
+    function renderPpidCharts() {
+      const daily = {}; filteredPpidDataset.forEach(row => { if (row.isoDate && row.isoDate !== "N/A") daily[row.isoDate] = (daily[row.isoDate] || 0) + 1; });
+      const sortedDates = Object.keys(daily).sort((a,b)=>a.localeCompare(b));
+      if (ppidTimelineChart) ppidTimelineChart.destroy(); ppidTimelineChart = new Chart(document.getElementById('chart-ppid-timeline'), { type: 'line', data: { labels: sortedDates, datasets: [{ label: 'PPID', data: sortedDates.map(d=>daily[d]), borderColor: '#3b82f6', borderWidth: 3, tension: 0.4, fill: true, backgroundColor: 'rgba(59, 130, 246, 0.15)' }] }, options: getChartConfig('line') });
+
+      const jenisCounts = { 'Informasi': 0, 'Pengaduan': 0, 'Lain-lain': 0 };
+      filteredPpidDataset.forEach(row => { const j = row.jenis.toLowerCase(); if (j.includes('informasi')) jenisCounts['Informasi']++; else if (j.includes('pengaduan')) jenisCounts['Pengaduan']++; else jenisCounts['Lain-lain']++; });
+      if (ppidJenisChart) ppidJenisChart.destroy(); ppidJenisChart = new Chart(document.getElementById('chart-ppid-jenis-aduan'), { type: 'doughnut', data: { labels: ['Informasi', 'Pengaduan', 'Lain-lain'], datasets: [{ data: [jenisCounts['Informasi'], jenisCounts['Pengaduan'], jenisCounts['Lain-lain']], backgroundColor: ['#0d9488', '#f43f5e', '#6b7280'], borderWidth: 0, hoverOffset: 10 }] }, options: getChartConfig('doughnut') });
+
+      const agentCounts = {}; filteredPpidDataset.forEach(row => { if (row.agent && row.agent !== "N/A") agentCounts[row.agent] = (agentCounts[row.agent] || 0) + 1; });
+      const topAgents = Object.entries(agentCounts).sort((a,b)=>b[1]-a[1]).slice(0, 10);
+      if (ppidAgentOfflineChart) ppidAgentOfflineChart.destroy(); ppidAgentOfflineChart = new Chart(document.getElementById('chart-ppid-agent-offline'), { type: 'bar', data: { labels: topAgents.map(i=>i[0]), datasets: [{ data: topAgents.map(i=>i[1]), backgroundColor: '#8b5cf6', borderRadius: 4 }] }, options: { ...getChartConfig('horizontalBar'), indexAxis: 'y' } });
+
+      const ukerCounts = {}; filteredPpidDataset.forEach(row => { if (row.uker && row.uker !== "N/A") ukerCounts[row.uker] = (ukerCounts[row.uker] || 0) + 1; });
+      const topUker = Object.entries(ukerCounts).sort((a,b)=>b[1]-a[1]).slice(0, 10);
+      if (ppidUkerChart) ppidUkerChart.destroy(); ppidUkerChart = new Chart(document.getElementById('chart-ppid-uker'), { type: 'bar', data: { labels: topUker.map(i=>i[0]), datasets: [{ data: topUker.map(i=>i[1]), backgroundColor: '#4f46e5', borderRadius: 4 }] }, options: { ...getChartConfig('horizontalBar'), indexAxis: 'y' } });
+
+      const catCounts = {}; filteredPpidDataset.forEach(row => { if (row.tagging && row.tagging !== "N/A") catCounts[row.tagging] = (catCounts[row.tagging] || 0) + 1; });
+      const top5Cat = Object.entries(catCounts).sort((a,b)=>b[1]-a[1]).slice(0, 5);
+      if (ppidCategoryChart) ppidCategoryChart.destroy(); ppidCategoryChart = new Chart(document.getElementById('chart-ppid-category'), { type: 'bar', data: { labels: top5Cat.map(i=>i[0]), datasets: [{ data: top5Cat.map(i=>i[1]), backgroundColor: '#f59e0b', borderRadius: 4 }] }, options: { ...getChartConfig('horizontalBar'), indexAxis: 'y' } });
+    }
+    function renderPpidTable() {
+      const tbody = document.getElementById('ppid-table-body'); tbody.innerHTML = ''; const total = filteredPpidDataset.length; const start = (currentPpidPage - 1) * ppidPageSize; const paged = filteredPpidDataset.slice(start, start + ppidPageSize);
+      document.getElementById('ppid-table-row-count').innerText = total > 0 ? "Menampilkan " + (start + 1) + " - " + Math.min(start + ppidPageSize, total) + " dari " + total + " data" : "0 data";
+
+      paged.forEach(row => {
+        let displayStatus = row.statusAduan; let cls = "bg-slate-100 text-slate-700 border border-slate-200 shadow-sm";
+        if (row.statusAduan.toLowerCase() === 'solved') { cls = "bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-sm"; } else if (row.statusAduan.toLowerCase().includes('progress')) { cls = "bg-blue-100 text-blue-800 border border-blue-300 shadow-sm"; } else if (row.statusAduan.toLowerCase().includes('eskalasi')) { cls = "bg-amber-100 text-amber-800 border border-amber-300 shadow-sm"; }
+        tbody.innerHTML += '<tr class="hover:bg-blue-50/50 hover:shadow-md transition-all duration-200 group">' +
+          '<td class="px-8 py-5 whitespace-nowrap">' + row.date + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-500 font-mono font-medium">' + row.ticketNum + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-900 font-extrabold">' + row.agent + '</td>' +
+          '<td class="px-8 py-5 whitespace-nowrap"><span class="bg-blue-50 text-blue-700 px-3 py-1.5 border border-blue-200 shadow-sm rounded-lg font-bold uppercase tracking-wider">' + row.jenis + '</span></td>' +
+          '<td class="px-8 py-5 max-w-xs truncate font-bold text-slate-700" title="' + row.tagging + '">' + row.tagging + '</td><td class="px-8 py-5 max-w-xs truncate text-slate-500 font-semibold" title="' + row.uker + '">' + row.uker + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-500">' + row.statusPelapor + '</td>' +
+          '<td class="px-8 py-5 whitespace-nowrap"><span class="px-4 py-1.5 rounded-full font-extrabold uppercase tracking-wider ' + cls + '">' + displayStatus + '</span></td><td class="px-8 py-5 whitespace-nowrap">' + getSlaBadge(row.isoDate, row.statusAduan) + '</td>' +
+        '</tr>';
+      });
+    }
+    function renderPpidPagination() {
+      const btnGroup = document.getElementById('ppid-pagination-buttons'); btnGroup.innerHTML = ''; const totalPages = Math.ceil(filteredPpidDataset.length / ppidPageSize); if (totalPages <= 1) return;
+      const pBtn = document.createElement('button'); pBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; pBtn.disabled = currentPpidPage === 1; pBtn.onclick = () => { if (currentPpidPage > 1) { currentPpidPage--; renderPpidTable(); renderPpidPagination(); } }; pBtn.innerHTML = '<i data-lucide="chevron-left" class="w-5 h-5"></i>'; btnGroup.appendChild(pBtn);
+      for (let i = 1; i <= totalPages; i++) {
+        if(totalPages > 7 && i>2 && i<totalPages-1 && Math.abs(i-currentPpidPage)>1) { if(i===3||i===totalPages-2) { const el = document.createElement('span'); el.className="px-2 font-bold text-slate-400"; el.innerText="..."; btnGroup.appendChild(el); } continue; }
+        const b = document.createElement('button'); b.className = i === currentPpidPage ? "px-4 py-2 rounded-xl border border-blue-600 bg-blue-600 text-white text-sm font-extrabold shadow-md transform scale-110" : "px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 transition-colors shadow-sm"; b.innerText = i; b.onclick = () => { currentPpidPage = i; renderPpidTable(); renderPpidPagination(); }; btnGroup.appendChild(b);
+      }
+      const nBtn = document.createElement('button'); nBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; nBtn.disabled = currentPpidPage === totalPages; nBtn.onclick = () => { if (currentPpidPage < totalPages) { currentPpidPage++; renderPpidTable(); renderPpidPagination(); } }; nBtn.innerHTML = '<i data-lucide="chevron-right" class="w-5 h-5"></i>'; btnGroup.appendChild(nBtn);
+      lucide.createIcons();
+    }
+    function onPpidSearchChange() { currentPpidPage = 1; applyPpidFilters(); } function changePpidPageSize() { ppidPageSize = parseInt(document.getElementById('ppid-page-size-select').value, 10); currentPpidPage = 1; renderPpidTable(); renderPpidPagination(); }
+
+    // =========================================================
+    // OUTBOUND RENDERING (LATERA)
+    // =========================================================
+    function resetOutboundFilters() { document.getElementById('outbound-filter-agent').value = ""; document.getElementById('outbound-search-input').value = ""; detectOutboundDateLimits(); applyOutboundFilters(); }
+    function applyOutboundFilters() {
+      const start = document.getElementById('outbound-filter-start').value; const end = document.getElementById('outbound-filter-end').value; const agent = document.getElementById('outbound-filter-agent').value; const q = document.getElementById('outbound-search-input').value.toLowerCase().trim();
+      filteredOutboundDataset = rawOutboundDataset.filter(row => {
+        let dateMatch = !row.isoDate || ((!start || row.isoDate >= start) && (!end || row.isoDate <= end)); let agentMatch = !agent || row.name === agent; let searchMatch = !q || (row.name && row.name.toLowerCase().includes(q)) || (row.event && row.event.toLowerCase().includes(q)); return dateMatch && agentMatch && searchMatch;
+      });
+      updateOutboundKPIs(); renderOutboundCharts(); renderOutboundTable(); renderOutboundPagination();
+    }
+    function updateOutboundKPIs() {
+      const total = filteredOutboundDataset.length; document.getElementById('kpi-outbound-total').innerText = total;
+      if (total === 0) { document.getElementById('kpi-outbound-asr').innerText = "0%"; document.getElementById('kpi-outbound-answered').innerText = "0"; document.getElementById('kpi-outbound-noanswer').innerText = "0"; return; }
+      const answered = filteredOutboundDataset.filter(r => r.event.toLowerCase() === 'answered').length; document.getElementById('kpi-outbound-asr').innerText = Math.round((answered / total) * 100) + "%"; document.getElementById('kpi-outbound-answered').innerText = answered; document.getElementById('kpi-outbound-noanswer').innerText = total - answered;
+    }
+    function renderOutboundCharts() {
+  const daily = {}; 
+  filteredOutboundDataset.forEach(row => { 
+    if (row.isoDate && row.isoDate !== "N/A") {
+      daily[row.isoDate] = (daily[row.isoDate] || 0) + 1; 
+    }
+  });
+  
+  let sortedDates = Object.keys(daily).sort((a,b) => a.localeCompare(b));
+  
+  // GAP FILLER: Mengisi tanggal yang kosong dengan 0 agar timeline nyambung urut
+  if (sortedDates.length > 0) {
+    let start = new Date(sortedDates[0]);
+    let end = new Date(sortedDates[sortedDates.length - 1]);
+    let completeDates = [];
+    
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      let y = d.getFullYear();
+      let m = String(d.getMonth() + 1).padStart(2, '0');
+      let day = String(d.getDate()).padStart(2, '0');
+      let iso = `${y}-${m}-${day}`;
+      
+      completeDates.push(iso);
+      if (daily[iso] === undefined) daily[iso] = 0;
+    }
+    sortedDates = completeDates;
+  }
+
+  if (outboundTimelineChart) outboundTimelineChart.destroy(); 
+  outboundTimelineChart = new Chart(document.getElementById('chart-outbound-timeline'), { 
+    type: 'line', 
+    data: { 
+      labels: sortedDates, 
+      datasets: [{ 
+        label: 'Volume Panggilan', 
+        data: sortedDates.map(d => daily[d]), 
+        borderColor: '#8b5cf6', 
+        borderWidth: 3, 
+        tension: 0.4, 
+        fill: true, 
+        backgroundColor: 'rgba(139, 92, 246, 0.15)' 
+      }] 
+    }, 
+    options: getChartConfig('line') 
+  });
+
+  const events = {}; 
+  filteredOutboundDataset.forEach(row => { 
+    if (row.event) events[row.event] = (events[row.event] || 0) + 1; 
+  });
+  
+  if (outboundEventChart) outboundEventChart.destroy(); 
+  outboundEventChart = new Chart(document.getElementById('chart-outbound-event'), { 
+    type: 'doughnut', 
+    data: { 
+      labels: Object.keys(events), 
+      datasets: [{ 
+        data: Object.values(events), 
+        backgroundColor: ['#10b981', '#ef4444', '#f59e0b', '#374151'], 
+        borderWidth: 0, 
+        hoverOffset: 10 
+      }] 
+    }, 
+    options: getChartConfig('doughnut') 
+  });
+
+  const agents = {}; 
+  filteredOutboundDataset.forEach(row => { 
+    if (row.name && row.name !== "N/A") agents[row.name] = (agents[row.name] || 0) + 1; 
+  });
+  
+  const sorted = Object.entries(agents).sort((a,b) => b[1] - a[1]).slice(0, 10);
+  if (outboundAgentChart) outboundAgentChart.destroy(); 
+  outboundAgentChart = new Chart(document.getElementById('chart-outbound-agent'), { 
+    type: 'bar', 
+    data: { 
+      labels: sorted.map(i => i[0]), 
+      datasets: [{ 
+        data: sorted.map(i => i[1]), 
+        backgroundColor: '#a78bfa', 
+        borderRadius: 4 
+      }] 
+    }, 
+    options: { ...getChartConfig('horizontalBar'), indexAxis: 'y' } 
+  });
+}
+    function renderOutboundTable() {
+      const tbody = document.getElementById('outbound-table-body'); tbody.innerHTML = ''; const total = filteredOutboundDataset.length; const start = (currentOutboundPage - 1) * outboundPageSize; const paged = filteredOutboundDataset.slice(start, start + outboundPageSize);
+      document.getElementById('outbound-table-row-count').innerText = total > 0 ? "Menampilkan " + (start + 1) + " - " + Math.min(start + outboundPageSize, total) + " dari " + total + " data" : "0 data";
+
+      paged.forEach(row => {
+        let cls = "bg-slate-100 text-slate-700 border border-slate-200 shadow-sm"; if (row.event.toLowerCase() === 'answered') { cls = "bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-sm"; } else if (row.event.toLowerCase() === 'no answer') { cls = "bg-rose-100 text-rose-800 border border-rose-300 shadow-sm"; }
+        tbody.innerHTML += '<tr class="hover:bg-blue-50/50 hover:shadow-md transition-all duration-200 group"><td class="px-8 py-5 whitespace-nowrap">' + row.date + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-900 font-extrabold">' + row.name + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-600 font-mono font-medium">' + row.callTo + '</td><td class="px-8 py-5 whitespace-nowrap"><span class="px-4 py-1.5 rounded-full font-extrabold uppercase tracking-wider ' + cls + '">' + row.event + '</span></td></tr>';
+      });
+    }
+    function renderOutboundPagination() {
+      const btnGroup = document.getElementById('outbound-pagination-buttons'); btnGroup.innerHTML = ''; const totalPages = Math.ceil(filteredOutboundDataset.length / outboundPageSize); if (totalPages <= 1) return;
+      const pBtn = document.createElement('button'); pBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; pBtn.disabled = currentOutboundPage === 1; pBtn.onclick = () => { if (currentOutboundPage > 1) { currentOutboundPage--; renderOutboundTable(); renderOutboundPagination(); } }; pBtn.innerHTML = '<i data-lucide="chevron-left" class="w-5 h-5"></i>'; btnGroup.appendChild(pBtn);
+      for (let i = 1; i <= totalPages; i++) {
+        if(totalPages > 7 && i>2 && i<totalPages-1 && Math.abs(i-currentOutboundPage)>1) { if(i===3||i===totalPages-2) { const el = document.createElement('span'); el.className="px-2 font-bold text-slate-400"; el.innerText="..."; btnGroup.appendChild(el); } continue; }
+        const b = document.createElement('button'); b.className = i === currentOutboundPage ? "px-4 py-2 rounded-xl border border-blue-600 bg-blue-600 text-white text-sm font-extrabold shadow-md transform scale-110" : "px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 transition-colors shadow-sm"; b.innerText = i; b.onclick = () => { currentOutboundPage = i; renderOutboundTable(); renderOutboundPagination(); }; btnGroup.appendChild(b);
+      }
+      const nBtn = document.createElement('button'); nBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; nBtn.disabled = currentOutboundPage === totalPages; nBtn.onclick = () => { if (currentOutboundPage < totalPages) { currentOutboundPage++; renderOutboundTable(); renderOutboundPagination(); } }; nBtn.innerHTML = '<i data-lucide="chevron-right" class="w-5 h-5"></i>'; btnGroup.appendChild(nBtn);
+      lucide.createIcons();
+    }
+    function onOutboundSearchChange() { currentOutboundPage = 1; applyOutboundFilters(); } function changeOutboundPageSize() { outboundPageSize = parseInt(document.getElementById('outbound-page-size-select').value, 10); currentOutboundPage = 1; renderOutboundTable(); renderOutboundPagination(); }
+
+    // =========================================================
+    // INBOUND RENDERING
+    // =========================================================
+    function resetInboundFilters() { document.getElementById('inbound-filter-status').value = ""; document.getElementById('inbound-search-input').value = ""; detectInboundDateLimits(); applyInboundFilters(); }
+    function applyInboundFilters() {
+      const start = document.getElementById('inbound-filter-start').value; const end = document.getElementById('inbound-filter-end').value; const status = document.getElementById('inbound-filter-status').value; const q = document.getElementById('inbound-search-input').value.toLowerCase().trim();
+      filteredInboundDataset = rawInboundDataset.filter(row => {
+        let dateMatch = !row.isoDate || ((!start || row.isoDate >= start) && (!end || row.isoDate <= end)); let statusMatch = !status || row.status === status; let searchMatch = !q || (row.ticketNum && row.ticketNum.toLowerCase().includes(q)) || (row.tagging && row.tagging.toLowerCase().includes(q)); return dateMatch && statusMatch && searchMatch;
+      });
+      updateInboundKPIs(); renderInboundCharts(); renderInboundTable(); renderInboundPagination();
+    }
+    function updateInboundKPIs() {
+      const total = filteredInboundDataset.length; document.getElementById('kpi-inbound-total').innerText = total;
+      const eskalasi = filteredInboundDataset.filter(r => r.status === 'Eskalasi').length; const solved = filteredInboundDataset.filter(r => r.status === 'Solved').length;
+      document.getElementById('kpi-inbound-eskalasi').innerText = eskalasi; document.getElementById('kpi-inbound-solved').innerText = solved; document.getElementById('kpi-inbound-eskalasi-rate').innerText = total > 0 ? Math.round((eskalasi / total) * 100) + "%" : "0%";
+    }
+    function renderInboundCharts() {
+      const daily = {}; filteredInboundDataset.forEach(row => { if (row.isoDate && row.isoDate !== "N/A") daily[row.isoDate] = (daily[row.isoDate] || 0) + 1; });
+      const sortedDates = Object.keys(daily).sort((a,b)=>a.localeCompare(b));
+      if (inboundTimelineChart) inboundTimelineChart.destroy(); inboundTimelineChart = new Chart(document.getElementById('chart-inbound-timeline'), { type: 'line', data: { labels: sortedDates, datasets: [{ label: 'Inbound', data: sortedDates.map(d=>daily[d]), borderColor: '#3b82f6', borderWidth: 3, tension: 0.4, fill: true, backgroundColor: 'rgba(59, 130, 246, 0.15)' }] }, options: getChartConfig('line') });
+
+      const tags = {}; filteredInboundDataset.forEach(row => { if (row.tagging && row.tagging !== 'N/A') tags[row.tagging] = (tags[row.tagging] || 0) + 1; });
+      const top5Tags = Object.entries(tags).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      if (inboundTaggingChart) inboundTaggingChart.destroy(); inboundTaggingChart = new Chart(document.getElementById('chart-inbound-tagging'), { type: 'doughnut', data: { labels: top5Tags.map(i=>i[0]), datasets: [{ data: top5Tags.map(i=>i[1]), backgroundColor: ['#3b82f6', '#10b981', '#fbbf24', '#f87171', '#818cf8'], borderWidth: 0, hoverOffset: 10 }] }, options: getChartConfig('doughnut') });
+    }
+    function renderInboundTable() {
+      const tbody = document.getElementById('inbound-table-body'); tbody.innerHTML = ''; const total = filteredInboundDataset.length; const start = (currentInboundPage - 1) * inboundPageSize; const paged = filteredInboundDataset.slice(start, start + inboundPageSize);
+      document.getElementById('inbound-table-row-count').innerText = total > 0 ? "Menampilkan " + (start + 1) + " - " + Math.min(start + inboundPageSize, total) + " dari " + total + " data" : "0 data";
+
+      paged.forEach(row => {
+        let cls = "bg-amber-100 text-amber-800 border border-amber-300 shadow-sm"; if (row.status === 'Solved') { cls = "bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-sm"; }
+        tbody.innerHTML += '<tr class="hover:bg-blue-50/50 hover:shadow-md transition-all duration-200 group">' +
+          '<td class="px-8 py-5 whitespace-nowrap">' + row.date + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-500 font-mono font-medium">' + row.ticketNum + '</td><td class="px-8 py-5 max-w-xs truncate font-bold text-slate-700" title="' + row.tagging + '">' + row.tagging + '</td>' +
+          '<td class="px-8 py-5 whitespace-nowrap"><span class="px-4 py-1.5 rounded-full font-extrabold uppercase tracking-wider ' + cls + '">' + row.status + '</span></td><td class="px-8 py-5 whitespace-nowrap">' + getSlaBadge(row.isoDate, row.status) + '</td>' +
+        '</tr>';
+      });
+    }
+    function renderInboundPagination() {
+      const btnGroup = document.getElementById('inbound-pagination-buttons'); btnGroup.innerHTML = ''; const totalPages = Math.ceil(filteredInboundDataset.length / inboundPageSize); if (totalPages <= 1) return;
+      const pBtn = document.createElement('button'); pBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; pBtn.disabled = currentInboundPage === 1; pBtn.onclick = () => { if (currentInboundPage > 1) { currentInboundPage--; renderInboundTable(); renderInboundPagination(); } }; pBtn.innerHTML = '<i data-lucide="chevron-left" class="w-5 h-5"></i>'; btnGroup.appendChild(pBtn);
+      for (let i = 1; i <= totalPages; i++) {
+        if(totalPages > 7 && i>2 && i<totalPages-1 && Math.abs(i-currentInboundPage)>1) { if(i===3||i===totalPages-2) { const el = document.createElement('span'); el.className="px-2 font-bold text-slate-400"; el.innerText="..."; btnGroup.appendChild(el); } continue; }
+        const b = document.createElement('button'); b.className = i === currentInboundPage ? "px-4 py-2 rounded-xl border border-blue-600 bg-blue-600 text-white text-sm font-extrabold shadow-md transform scale-110" : "px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 transition-colors shadow-sm"; b.innerText = i; b.onclick = () => { currentInboundPage = i; renderInboundTable(); renderInboundPagination(); }; btnGroup.appendChild(b);
+      }
+      const nBtn = document.createElement('button'); nBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; nBtn.disabled = currentInboundPage === totalPages; nBtn.onclick = () => { if (currentInboundPage < totalPages) { currentInboundPage++; renderInboundTable(); renderInboundPagination(); } }; nBtn.innerHTML = '<i data-lucide="chevron-right" class="w-5 h-5"></i>'; btnGroup.appendChild(nBtn);
+      lucide.createIcons();
+    }
+    function onInboundSearchChange() { currentInboundPage = 1; applyInboundFilters(); } function changeInboundPageSize() { inboundPageSize = parseInt(document.getElementById('inbound-page-size-select').value, 10); currentInboundPage = 1; renderInboundTable(); renderInboundPagination(); }
+
+    // =========================================================
+    // SME RENDERING
+    // =========================================================
+    function resetSmeFilters() { document.getElementById('sme-filter-month').value = ""; document.getElementById('sme-filter-tagging').value = ""; document.getElementById('sme-search-input').value = ""; smeCardFilter = ""; detectSmeDateLimits(); updateSmeCardStyles(); applySmeFilters(); }
+    function setSmeCardFilter(filterName) { if(smeCardFilter === filterName) { smeCardFilter = ""; } else { smeCardFilter = filterName; } updateSmeCardStyles(); document.getElementById('sme-table-section').scrollIntoView({ behavior: 'smooth', block: 'start' }); currentSmePage = 1; applySmeFilters(); }
+    function updateSmeCardStyles() {
+      const cards = ['all', 'dedicated', 'uker', 'regular']; cards.forEach(k => { document.getElementById('sme-card-' + k).classList.remove('ring-amber-500', 'ring-blue-500', 'ring-purple-500', 'ring-slate-500', 'shadow-[0_0_20px_rgba(245,158,11,0.3)]', 'shadow-[0_0_20px_rgba(59,130,246,0.3)]', 'shadow-[0_0_20px_rgba(168,85,247,0.3)]'); });
+      const activeId = smeCardFilter === "" ? "all" : smeCardFilter; const activeEl = document.getElementById('sme-card-' + activeId);
+      if(activeId === 'all') activeEl.classList.add('ring-slate-500'); else if(activeId === 'dedicated') activeEl.classList.add('ring-amber-500', 'shadow-[0_0_20px_rgba(245,158,11,0.3)]'); else if(activeId === 'uker') activeEl.classList.add('ring-blue-500', 'shadow-[0_0_20px_rgba(59,130,246,0.3)]'); else if(activeId === 'regular') activeEl.classList.add('ring-purple-500', 'shadow-[0_0_20px_rgba(168,85,247,0.3)]');
+      const titleInd = document.getElementById('sme-table-indicator'); if (activeId === 'all') titleInd.innerText = "(Semua Data)"; else if (activeId === 'dedicated') titleInd.innerText = "(Filter: Eskalasi Dedicated Agent)"; else if (activeId === 'uker') titleInd.innerText = "(Filter: Eskalasi UKER)"; else if (activeId === 'regular') titleInd.innerText = "(Filter: Eskalasi Reg Outbound)";
+    }
+    function applySmeFilters() {
+      const start = document.getElementById('sme-filter-start').value; const end = document.getElementById('sme-filter-end').value; const month = document.getElementById('sme-filter-month').value; const tagging = document.getElementById('sme-filter-tagging').value; const q = document.getElementById('sme-search-input').value.toLowerCase().trim();
+      filteredSmeDataset = rawSmeDataset.filter(row => {
+        let dateMatch = !row.isoDate || ((!start || row.isoDate >= start) && (!end || row.isoDate <= end)); let monthMatch = !month || (row.isoDate && row.isoDate.startsWith(month)); let searchMatch = !q || (row.uker && row.uker.toLowerCase().includes(q)) || (row.tagging && row.tagging.toLowerCase().includes(q)); let tagMatch = !tagging || row.tagging === tagging;
+        let cardMatch = true; if (smeCardFilter !== "") { const st = (row.statusAduan || "").toLowerCase(); if (smeCardFilter === 'dedicated') cardMatch = st.includes('dedicated agent'); else if (smeCardFilter === 'uker') cardMatch = st.includes('uker'); else if (smeCardFilter === 'regular') cardMatch = st.includes('regular outbound'); }
+        return dateMatch && monthMatch && tagMatch && searchMatch && cardMatch;
+      });
+      updateSmeKPIs(); renderSmeCharts(); renderSmeTable(); renderSmePagination();
+    }
+    function updateSmeKPIs() {
+      const baseDataset = rawSmeDataset.filter(row => {
+        const start = document.getElementById('sme-filter-start').value; const end = document.getElementById('sme-filter-end').value; const month = document.getElementById('sme-filter-month').value; const tagging = document.getElementById('sme-filter-tagging').value; const q = document.getElementById('sme-search-input').value.toLowerCase().trim();
+        let dateMatch = !row.isoDate || ((!start || row.isoDate >= start) && (!end || row.isoDate <= end)); let monthMatch = !month || (row.isoDate && row.isoDate.startsWith(month)); let searchMatch = !q || (row.uker && row.uker.toLowerCase().includes(q)) || (row.tagging && row.tagging.toLowerCase().includes(q)); let tagMatch = !tagging || row.tagging === tagging; return dateMatch && monthMatch && tagMatch && searchMatch;
+      });
+      const total = baseDataset.length; document.getElementById('kpi-sme-total').innerText = total;
+      let dedicated = 0; let uker = 0; let regular = 0;
+      baseDataset.forEach(r => { const st = (r.statusAduan || "").toLowerCase(); if (st.includes('dedicated agent')) dedicated++; if (st.includes('uker')) uker++; if (st.includes('regular outbound')) regular++; });
+      document.getElementById('kpi-sme-dedicated').innerText = dedicated; document.getElementById('kpi-sme-uker').innerText = uker; document.getElementById('kpi-sme-regular').innerText = regular;
+    }
+    function renderSmeCharts() {
+      const daily = {}; filteredSmeDataset.forEach(row => { if (row.isoDate && row.isoDate !== "N/A") daily[row.isoDate] = (daily[row.isoDate] || 0) + 1; });
+      const sortedDaily = Object.keys(daily).sort((a,b)=>a.localeCompare(b));
+      if (smeDailyChart) smeDailyChart.destroy(); smeDailyChart = new Chart(document.getElementById('chart-sme-daily'), { type: 'line', data: { labels: sortedDaily, datasets: [{ label: 'Volume Harian', data: sortedDaily.map(d=>daily[d]), borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.15)', borderWidth: 3, tension: 0.4, fill: true }] }, options: getChartConfig('line') });
+
+      const monthly = {}; filteredSmeDataset.forEach(row => { if (row.isoDate && row.isoDate !== "N/A") { const m = row.isoDate.substring(0, 7); monthly[m] = (monthly[m] || 0) + 1; } });
+      const sortedMonthly = Object.keys(monthly).sort((a,b)=>a.localeCompare(b));
+      if (smeMonthlyChart) smeMonthlyChart.destroy(); smeMonthlyChart = new Chart(document.getElementById('chart-sme-monthly'), { type: 'line', data: { labels: sortedMonthly, datasets: [{ label: 'Volume Bulanan', data: sortedMonthly.map(m=>monthly[m]), borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.15)', borderWidth: 3, tension: 0.4, fill: true }] }, options: getChartConfig('line') });
+
+      const categories = {}; filteredSmeDataset.forEach(row => { if (row.tagging && row.tagging !== "N/A") categories[row.tagging] = (categories[row.tagging] || 0) + 1; });
+      const top10Cat = Object.entries(categories).sort((a,b)=>b[1]-a[1]).slice(0, 10);
+      if (smeCategoryChart) smeCategoryChart.destroy(); smeCategoryChart = new Chart(document.getElementById('chart-sme-category'), { type: 'bar', data: { labels: top10Cat.map(i=>i[0]), datasets: [{ label: 'Total Tiket', data: top10Cat.map(i=>i[1]), backgroundColor: '#10b981', borderRadius: 4 }] }, options: { ...getChartConfig('horizontalBar'), indexAxis: 'y' } });
+    }
+    function renderSmeTable() {
+      const tbody = document.getElementById('sme-table-body'); tbody.innerHTML = ''; const total = filteredSmeDataset.length; const start = (currentSmePage - 1) * smePageSize; const paged = filteredSmeDataset.slice(start, start + smePageSize);
+      document.getElementById('sme-table-row-count').innerText = total > 0 ? "Menampilkan " + (start + 1) + " - " + Math.min(start + smePageSize, total) + " dari " + total + " data" : "0 data";
+
+      paged.forEach(row => {
+        let clsAduan = "bg-slate-100 text-slate-700 border border-slate-200 shadow-sm"; const st = (row.statusAduan || "").toLowerCase();
+        if (st.includes('dedicated')) clsAduan = "bg-amber-100 text-amber-800 border border-amber-300 shadow-sm"; else if (st.includes('uker')) clsAduan = "bg-blue-100 text-blue-800 border border-blue-300 shadow-sm"; else if (st.includes('regular')) clsAduan = "bg-purple-100 text-purple-800 border border-purple-300 shadow-sm";
+        tbody.innerHTML += '<tr class="hover:bg-blue-50/50 hover:shadow-md transition-all duration-200 group">' +
+          '<td class="px-8 py-5 whitespace-nowrap text-slate-900 font-extrabold">' + row.date + '</td><td class="px-8 py-5 whitespace-nowrap text-slate-500 font-semibold">' + row.channel + '</td><td class="px-8 py-5 max-w-[200px] truncate font-bold text-slate-700" title="' + row.tagging + '">' + row.tagging + '</td><td class="px-8 py-5 max-w-[200px] truncate text-slate-500 font-semibold" title="' + row.uker + '">' + row.uker + '</td><td class="px-8 py-5 max-w-[150px] truncate text-slate-500">' + row.statusDokumen + '</td><td class="px-8 py-5 whitespace-nowrap"><span class="px-4 py-1.5 rounded-full font-extrabold tracking-wide ' + clsAduan + '" title="' + row.statusAduan + '">' + (row.statusAduan.length > 30 ? row.statusAduan.substring(0,30) + "..." : row.statusAduan) + '</span></td>' +
+        '</tr>';
+      });
+    }
+    function renderSmePagination() {
+      const btnGroup = document.getElementById('sme-pagination-buttons'); btnGroup.innerHTML = ''; const totalPages = Math.ceil(filteredSmeDataset.length / smePageSize); if (totalPages <= 1) return;
+      const pBtn = document.createElement('button'); pBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; pBtn.disabled = currentSmePage === 1; pBtn.onclick = () => { if (currentSmePage > 1) { currentSmePage--; renderSmeTable(); renderSmePagination(); } }; pBtn.innerHTML = '<i data-lucide="chevron-left" class="w-5 h-5"></i>'; btnGroup.appendChild(pBtn);
+      for (let i = 1; i <= totalPages; i++) {
+        if (totalPages > 7 && i > 2 && i < totalPages - 1 && Math.abs(i - currentSmePage) > 1) { if (i === 3 || i === totalPages - 2) { const ellipsis = document.createElement('span'); ellipsis.className = "px-2 font-bold text-slate-400"; ellipsis.innerText = "..."; btnGroup.appendChild(ellipsis); } continue; }
+        const b = document.createElement('button'); b.className = i === currentSmePage ? "px-4 py-2 rounded-xl border border-amber-500 bg-amber-500 text-white text-sm font-extrabold shadow-md transform scale-110" : "px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 transition-colors shadow-sm"; b.innerText = i; b.onclick = () => { currentSmePage = i; renderSmeTable(); renderSmePagination(); }; btnGroup.appendChild(b);
+      }
+      const nBtn = document.createElement('button'); nBtn.className = "p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors shadow-sm"; nBtn.disabled = currentSmePage === totalPages; nBtn.onclick = () => { if (currentSmePage < totalPages) { currentSmePage++; renderSmeTable(); renderSmePagination(); } }; nBtn.innerHTML = '<i data-lucide="chevron-right" class="w-5 h-5"></i>'; btnGroup.appendChild(nBtn);
+      lucide.createIcons();
+    }
+
+    function showLoading(isLoading) { const loading = document.getElementById('loading-state'); const err = document.getElementById('error-state'); const tabs = ['ticket', 'qa', 'rating', 'ppid', 'outbound', 'inbound', 'sme']; if (isLoading) { loading.classList.remove('hidden'); err.classList.add('hidden'); tabs.forEach(t => document.getElementById('tab-content-' + t).classList.add('hidden')); } else { loading.classList.add('hidden'); document.getElementById('tab-content-' + activeTab).classList.remove('hidden'); } }
+    function showError(msg) { document.getElementById('loading-state').classList.add('hidden'); document.getElementById('error-state').classList.remove('hidden'); document.getElementById('error-message').innerText = msg; }
+
+    window.onload = function() { 
+      lucide.createIcons(); 
+      fetchData(); 
+      setTimeout(() => {
+        if(rawQaDataset.length===0) google.script.run.withSuccessHandler(r=>{ if(r.success) rawQaDataset=r.data; }).getQaScoreData();
+        if(rawRatingDataset.length===0) google.script.run.withSuccessHandler(r=>{ if(r.success) rawRatingDataset=r.data; }).getRatingData();
+        if(rawPpidDataset.length===0) google.script.run.withSuccessHandler(r=>{ if(r.success) rawPpidDataset=r.data; }).getPpidData();
+        if(rawOutboundDataset.length===0) google.script.run.withSuccessHandler(r=>{ if(r.success) rawOutboundDataset=r.data; }).getOutboundData();
+        if(rawInboundDataset.length===0) google.script.run.withSuccessHandler(r=>{ if(r.success) rawInboundDataset=r.data; }).getInboundData();
+        if(rawSmeDataset.length===0) google.script.run.withSuccessHandler(r=>{ if(r.success) rawSmeDataset=r.data; }).getSmeData();
+      }, 1000);
+    };
+  </script>
+</body>
+</html>
